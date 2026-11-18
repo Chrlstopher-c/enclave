@@ -41,10 +41,17 @@ coûteux à reconstruire de la v1.
 ## Lancement
 
 ```
-./start.sh            # mode natif : uvicorn + serveur Vite, rechargement à chaud
-./start.sh --docker   # mode conteneur : image GPU complète
-./stop.sh [--docker]
+./start.sh            # tout : démon Docker, conteneurs du projet (SearXNG compris), services utilisateur
+./stop.sh             # arrête conteneurs, Strata et services utilisateur ; le démon Docker reste actif
+./restart.sh          # stop puis start
+./start.sh --natif    # mode natif : uvicorn + serveur Vite, rechargement à chaud (./stop.sh --natif)
 ```
+
+`start.sh` démarre le démon Docker s'il est arrêté (`sudo -n`), lance `docker compose up -d`, puis
+les services `echohub-resumeur` et `echohub-wifi-atelier`, et affiche les adresses utiles. Les
+conteneurs sont seulement arrêtés (`docker compose stop`), jamais supprimés. SearXNG ne redémarre
+pas au boot (`restart: "no"`) : il tourne quand EchoHub est lancé. Journaux : `logs/compose.log`,
+remis à zéro à chaque démarrage.
 
 ### Ports (par défaut)
 

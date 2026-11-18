@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# EchoHub v2 — démarrage.
+# EchoHub v2 — démarrage complet.
 #
-#   ./start.sh            mode natif : uvicorn + serveur Vite, rechargement à chaud
-#   ./start.sh --docker   mode conteneur : image GPU complète (docker compose)
+#   ./start.sh            pile Docker complète + services utilisateur, puis adresses utiles
+#   ./start.sh --docker   identique à ./start.sh (conservé pour les anciennes notes)
+#   ./start.sh --natif    mode natif : uvicorn + serveur Vite, rechargement à chaud
 #
-# Le mode natif ne compile pas llama-cpp-python pour CUDA : c'est le rôle de l'image Docker.
-# Il sert au développement de l'interface et de la logique, pas à mesurer le GPU.
+# Le mode par défaut démarre le démon Docker s'il est arrêté, tous les conteneurs du projet
+# (SearXNG compris, sans redémarrage au boot) et les services utilisateur echohub-resumeur et
+# echohub-wifi-atelier. Le mode natif ne compile pas llama-cpp-python pour CUDA : c'est le rôle de
+# l'image Docker. Il sert au développement de l'interface et de la logique, pas à mesurer le GPU.
 set -euo pipefail
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGS="$RACINE/logs"
-MODE="natif"
+MODE="docker"
+SERVICES_UTILISATEUR=(echohub-resumeur.service echohub-wifi-atelier.service)
 
 journal() { echo "[start] $*"; }
 echec()   { echo "[start] ERREUR : $*" >&2; exit 1; }
@@ -22,6 +26,14 @@ charger_env() {
     . "$RACINE/.env"
     set +a
     journal ".env chargé"
+}
+
+# Valeur d'une clé du .env, lue sans le sourcer (le `$$` du hash d'auth y deviendrait un PID).
+lire_env() {
+    local valeur
+    valeur="$(grep -E "^$1=" "$RACINE/.env" 2>/dev/null | tail -1 | cut -d= -f2-)" || true
+    valeur="${valeur%\"}"; valeur="${valeur#\"}"
+    printf '%s' "$valeur"
 }
 
 # Les journaux sont remis à zéro à chaque démarrage : un fichier de log qui s'accumule sur
@@ -42,7 +54,7 @@ verifier_libre() {
     local pid
     pid="$(cat "$fichier")"
     if kill -0 "$pid" 2>/dev/null; then
-        echec "$1 tourne déjà (PID $pid) — lancer ./stop.sh d'abord"
+        echec "$1 tourne déjà (PID $pid) — lancer ./stop.sh --natif d'abord"
     fi
     rm -f "$fichier"
 }
@@ -149,9 +161,52 @@ demarrer_natif() {
     journal "interface : http://127.0.0.1:$port_front"
 }
 
-demarrer_docker() {
+# Le démon Docker est démarré s'il dort ; sudo -n : jamais de mot de passe demandé, un échec est
+# une erreur claire plutôt qu'un script bloqué.
+demarrer_docker_demon() {
     command -v docker >/dev/null 2>&1 || echec "docker introuvable"
+    if systemctl is-active --quiet docker; then
+        journal "démon docker actif"
+        return 0
+    fi
+    journal "démon docker arrêté : démarrage"
+    sudo -n systemctl start docker || echec "impossible de démarrer docker (sudo -n refusé ou échec)"
+    systemctl is-active --quiet docker || echec "docker toujours inactif après démarrage"
+}
+
+# Services utilisateur liés à EchoHub. Non fatal : la pile Docker reste utilisable sans eux.
+demarrer_services_utilisateur() {
+    local svc
+    for svc in "${SERVICES_UTILISATEUR[@]}"; do
+        if systemctl --user is-active --quiet "$svc"; then
+            journal "$svc actif"
+        elif systemctl --user start "$svc" && systemctl --user is-active --quiet "$svc"; then
+            journal "$svc démarré"
+        else
+            journal "AVERTISSEMENT : $svc non démarré (systemctl --user status $svc)"
+        fi
+    done
+}
+
+# Les adresses sont lues dans le .env (ports par défaut du compose sinon). Les journaux de chaque
+# service restent dans logs/ et dans `docker compose logs`.
+afficher_adresses() {
+    local web api searxng
+    web="$(lire_env ECHOHUB_PORT_WEB)";     web="${web:-37920}"
+    api="$(lire_env ECHOHUB_PORT_API)";     api="${api:-37921}"
+    searxng="$(lire_env SEARXNG_PORT_HOTE)"; searxng="${searxng:-37925}"
+    echo "[start] ---- adresses utiles ----"
+    echo "[start]   interface web      : http://127.0.0.1:$web"
+    echo "[start]   API (débogage)     : http://127.0.0.1:$api"
+    echo "[start]   SearXNG            : http://127.0.0.1:$searxng"
+    echo "[start]   journaux           : docker compose logs -f echohub   (dans $LOGS/compose.log)"
+}
+
+demarrer_docker() {
+    demarrer_docker_demon
     mkdir -p "$LOGS"
+    : > "$LOGS/compose.log"
+    : > "$LOGS/frontend-build.log"
     # Le major de nvidia-uvm change d'un boot à l'autre et le spec CDI le fige : sans cette
     # garde, CUDA meurt dans le conteneur après un reboot (docker/cdi/README.md).
     local recreer=""
@@ -167,7 +222,7 @@ demarrer_docker() {
         case $? in
             0) ;;
             3) recreer="--force-recreate" ;;
-            *) echec "spec CDI à régénérer (tour redémarrée ?) : lancer une fois ./start.sh --docker dans un terminal de la tour" ;;
+            *) echec "spec CDI à régénérer (tour redémarrée ?) : lancer une fois ./start.sh dans un terminal de la tour" ;;
         esac
     else
         journal "AVERTISSEMENT : echohub-cdi-regenerer absent — voir docker/cdi/README.md"
@@ -185,18 +240,19 @@ demarrer_docker() {
         construire="--build"
         journal "construction de l'image (compilation CUDA, longue)"
     fi
-    journal "démarrage des conteneurs"
-    (cd "$RACINE" && docker compose up -d $construire $recreer) || echec "docker compose up a échoué"
+    journal "démarrage de tous les conteneurs du projet (SearXNG compris)"
+    (cd "$RACINE" && docker compose up -d $construire $recreer >>"$LOGS/compose.log" 2>&1) \
+        || echec "docker compose up a échoué (logs/compose.log)"
     # Strata (Qwen3.8-Flash-Next) vit sur l'hôte : lancé à vide, le backend le charge à la demande.
     "$RACINE/docker/strata-hote.sh" demarrer || journal "AVERTISSEMENT : Strata non démarré (logs/strata.log)"
-    journal "interface : http://127.0.0.1:${ECHOHUB_PORT_WEB:-37920}"
-    journal "journaux : docker compose logs -f echohub"
+    demarrer_services_utilisateur
+    afficher_adresses
 }
 
 case "${1:-}" in
-    --docker) MODE="docker" ;;
-    --help|-h) sed -n '2,8p' "$0"; exit 0 ;;
-    "") ;;
+    --docker|"") MODE="docker" ;;
+    --natif) MODE="natif" ;;
+    --help|-h) sed -n '2,11p' "$0"; exit 0 ;;
     *) echec "option inconnue : $1" ;;
 esac
 

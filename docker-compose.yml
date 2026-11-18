@@ -190,7 +190,8 @@ services:
   searxng:
     image: searxng/searxng:latest
     container_name: echohub-searxng
-    restart: unless-stopped
+    # Pas de redémarrage au boot : SearXNG ne tourne que quand EchoHub est lancé (start.sh).
+    restart: "no"
     volumes:
       # Le volume nommé reste monté sur tout /etc/searxng : l'image y écrit ce dont elle a besoin
       # (ownership, fichiers dérivés). Notre configuration est superposée PAR-DESSUS, en lecture

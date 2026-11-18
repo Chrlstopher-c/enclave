@@ -1,5 +1,6 @@
 # STATE — EchoHub v2
 
+- **Lancement complet (2026-11-18)** : `./start.sh` démarre démon Docker, tous les conteneurs (SearXNG sans redémarrage au boot), services utilisateur et affiche les adresses ; `./stop.sh` arrête tout sauf le démon ; test réel OK (4 conteneurs Up, HTTP 200), SearXNG remis éteint.
 
 ## Accès (2026-10-02)
 

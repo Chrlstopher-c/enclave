@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# EchoHub v2 — arrêt.
+# EchoHub v2 — arrêt complet.
 #
-#   ./stop.sh            arrête les processus natifs lancés par ./start.sh
-#   ./stop.sh --docker   arrête le conteneur (docker compose down)
+#   ./stop.sh            arrête les conteneurs du projet (SearXNG compris), Strata et les services
+#                        utilisateur echohub-resumeur / echohub-wifi-atelier. Le démon Docker reste actif.
+#   ./stop.sh --natif    arrête les processus natifs lancés par ./start.sh --natif
 #
-# L'arrêt se fait par PID relevé dans logs/*.pid, jamais par motif de commande : un
+# Les conteneurs sont seulement ARRÊTÉS (`docker compose stop`), pas supprimés : le conteneur atelier
+# garde ainsi les paquets qu'il a installés par `apt`. Rien ne supprime les volumes.
+#
+# L'arrêt natif se fait par PID relevé dans logs/*.pid, jamais par motif de commande : un
 # `pkill -f uvicorn` tuerait n'importe quel autre projet Python de la machine.
 #
 # Le PID enregistré est le meneur d'un groupe de processus (job control `set -m` dans start.sh),
@@ -15,6 +19,7 @@ set -euo pipefail
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGS="$RACINE/logs"
+SERVICES_UTILISATEUR=(echohub-resumeur.service echohub-wifi-atelier.service)
 
 journal() { echo "[stop] $*"; }
 
@@ -49,17 +54,34 @@ arreter() {
     journal "$nom arrêté (groupe -$pid)"
 }
 
+# Services utilisateur : arrêt explicite, donc pas de relance par Restart=always.
+arreter_services_utilisateur() {
+    local svc
+    for svc in "${SERVICES_UTILISATEUR[@]}"; do
+        if systemctl --user stop "$svc"; then
+            journal "$svc arrêté"
+        else
+            journal "AVERTISSEMENT : $svc non arrêté"
+        fi
+    done
+}
+
 arreter_docker() {
     command -v docker >/dev/null 2>&1 || { journal "docker introuvable"; return 0; }
-    # `down` sans -v : les volumes nommés contiennent les modèles téléchargés et les données
-    # utilisateur. Les supprimer se fait à la main, jamais dans un script d'arrêt.
-    (cd "$RACINE" && docker compose down) || journal "docker compose down a échoué"
+    arreter_services_utilisateur
+    if ! docker info >/dev/null 2>&1; then
+        journal "démon docker inactif : aucun conteneur à arrêter"
+    else
+        (cd "$RACINE" && docker compose stop) || { journal "docker compose stop a échoué"; exit 1; }
+        journal "conteneurs du projet arrêtés"
+    fi
     "$RACINE/docker/strata-hote.sh" arreter || journal "arrêt de Strata en échec"
 }
 
 case "${1:-}" in
+    "") arreter_docker ;;
     --docker) arreter_docker ;;
-    --help|-h) sed -n '2,8p' "$0" ;;
-    "") arreter frontend; arreter backend ;;
+    --natif) arreter frontend; arreter backend ;;
+    --help|-h) sed -n '2,11p' "$0" ;;
     *) echo "[stop] ERREUR : option inconnue : $1" >&2; exit 1 ;;
 esac
