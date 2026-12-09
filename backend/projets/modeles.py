@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MOTIF_NOM = r"^[a-z0-9][a-z0-9._-]{0,62}$"
+# Tout nom de dossier simple : majuscules, espaces, accents compris. Refusés : séparateurs, caractères de contrôle,
+# premier caractère « . » (dossiers cachés, « . » et « .. »). `chemin_projet` vérifie en plus que le dossier résolu
+# est directement sous la racine.
+MOTIF_NOM = r"^[^./\\\x00-\x1f\x7f][^/\\\x00-\x1f\x7f]{0,254}$"
 
 
 class Projet(BaseModel):

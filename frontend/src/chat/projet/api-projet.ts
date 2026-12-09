@@ -82,7 +82,9 @@ interface Liaison {
   readonly projet: string | null;
 }
 
-export const MOTIF_NOM_PROJET = /^[a-z0-9][a-z0-9._-]{0,62}$/;
+// Même règle que le serveur (backend/projets/modeles.py) : tout nom de dossier simple, sans « . » en tête.
+// eslint-disable-next-line no-control-regex
+export const MOTIF_NOM_PROJET = /^[^./\\\x00-\x1f\x7f][^/\\\x00-\x1f\x7f]{0,254}$/;
 
 export function listerProjets(signal?: AbortSignal): Promise<CatalogueProjets> {
   return getJson<CatalogueProjets>('/projets', signal);

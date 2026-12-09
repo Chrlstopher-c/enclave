@@ -45,7 +45,7 @@ def racine() -> Path:
 
 def chemin_projet(nom: str) -> Path:
     """Dossier du projet `nom`, existant et réellement sous la racine. Lève `ProjetInvalide` sinon."""
-    if not re.match(MOTIF_NOM, nom or ""):
+    if not re.fullmatch(MOTIF_NOM, nom or ""):
         raise ProjetInvalide(f"Nom de projet invalide : « {nom} ».")
     base = racine()
     cible = (base / nom).resolve()
@@ -66,7 +66,7 @@ def catalogue() -> CatalogueProjets:
     except ProjetsDesactives:
         return CatalogueProjets(actif=False)
     try:
-        dossiers = [d for d in base.iterdir() if d.is_dir() and re.match(MOTIF_NOM, d.name)]
+        dossiers = [d for d in base.iterdir() if d.is_dir() and re.fullmatch(MOTIF_NOM, d.name)]
         projets = sorted((_decrire(d) for d in dossiers), key=lambda p: p.modifie_le, reverse=True)
     except OSError as exc:
         logger.error("Lecture de la racine des projets impossible : {}", exc)
@@ -76,7 +76,7 @@ def catalogue() -> CatalogueProjets:
 
 def creer(nom: str) -> Projet:
     """Crée le dossier du projet. Un projet existant est rendu tel quel : créer est idempotent."""
-    if not re.match(MOTIF_NOM, nom or ""):
+    if not re.fullmatch(MOTIF_NOM, nom or ""):
         raise ProjetInvalide(f"Nom de projet invalide : « {nom} ».")
     cible = racine() / nom
     try:

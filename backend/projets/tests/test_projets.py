@@ -49,10 +49,16 @@ def test_creer_puis_lister(racine_projets: Path) -> None:
     assert racine.chemin_projet("mon-app") == (racine_projets / "mon-app").resolve()
 
 
-@pytest.mark.parametrize("nom", ["../evasion", "a/b", ".cache", "", "Majuscule"])
+@pytest.mark.parametrize("nom", ["../evasion", "a/b", "a\\b", ".cache", "..", "", "ligne\nsuivante", "fin\n", "x" * 256])
 def test_noms_refuses(racine_projets: Path, nom: str) -> None:
     with pytest.raises(ProjetInvalide):
         racine.chemin_projet(nom)
+
+
+@pytest.mark.parametrize("nom", ["LocaLab", "LocaLab-ia-20261209-115921", "Mon Projet", "café_2"])
+def test_noms_libres_acceptes(racine_projets: Path, nom: str) -> None:
+    racine.creer(nom)
+    assert racine.chemin_projet(nom) == (racine_projets / nom).resolve()
 
 
 def test_lien_symbolique_hors_racine_refuse(racine_projets: Path, tmp_path: Path) -> None:
