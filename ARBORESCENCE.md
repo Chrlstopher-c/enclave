@@ -104,7 +104,7 @@ Client SearXNG, analyse, service, sonde de disponibilité.
 |---|---|
 | `App.tsx` | Navigation, bandeau d'état, éjection — seul point de rencontre des domaines |
 | `cible/` | Croise métadonnées lues, profil machine et moteurs pour bâtir une cible de chargement |
-| `chat/` | `ChatEcran.tsx` · `EnTeteChat.tsx` et `useTiroirsChat.ts` (tiroirs mobiles) · `conversation/` fil et composeur · `markdown/` analyseur maison, aucun HTML injecté · `raisonnement/` extraction et repli · `artefacts/` détection et cartes cliquables · `actions/` survol, branches, édition · `reglages/` · `plan/` · `contexte/` occupation de la fenêtre · `api/` |
+| `chat/` | `ChatEcran.tsx` · `EnTeteChat.tsx` et `useTiroirsChat.ts` (tiroirs mobiles) · `conversation/` fil et composeur · `markdown/` analyseur maison, aucun HTML injecté · `raisonnement/` rendu d'un tour (réflexion repliée, une ligne par action, commande en direct avec fond/arrêt — refonte 25/11) · `artefacts/` détection et cartes cliquables · `actions/` survol, branches, édition · `reglages/` · `plan/` · `contexte/` occupation de la fenêtre · `api/` |
 | `models/` | `recherche/` Hub et filtres de capacités · `locaux/` registre, favoris, inventaire disque · `strata/` carte du moteur Strata (sonde, chargement) · `telechargements/` · `faisabilite/` verdict VRAM |
 | `system/` | Matériel, contraintes, moteurs, installation vLLM |
 | `shared/design/` | Primitives et tokens · `Modal.tsx` et `Feuille.tsx` (modale et tiroir, sans débordement) · `BoutonActions.tsx` · `MenuContextuel.tsx` · `useEstGrandEcran.ts` et `useHauteurVisuelle.ts` (points de rupture et clavier mobile) · polices IBM Plex versionnées |
@@ -147,9 +147,15 @@ docker run --rm --gpus all --entrypoint /app/backend/.venv/bin/python \
 | `backend/outils/executer_commande.py` | Outil `executer_commande` — une commande shell réelle, confinée dans le bac |
 | `backend/outils/recuperer_page.py` | Outil `recuperer_page` — lit une page web dont on a l'adresse |
 | `backend/outils/explorer_bac.py` | Outils `lister_fichiers` et `chercher_dans_fichiers` |
-| `backend/inference/fin_projet.py` | Mode projet : pause, faux bilan, code montré, fin au futur proche, rappel du dernier appel |
-| `backend/inference/budget_outils.py` | Budget de tours d'outils : borne, avertissements, prolongations |
-| `backend/inference/suivi_taches.py` | Relance d'un tour qui finit sur une tâche ouverte |
+| `backend/inference/__init__.py` | Interface publique du domaine (planificateur, superviseur, `MoteurChat`) |
+| `backend/inference/moteur.py` | Port de génération de `chat` : requête → boucle → débit |
+| `backend/inference/boucle.py` | Boucle d'outils : tours, clôture, avis de fond en début de tour |
+| `backend/inference/appels.py` | Appels d'un tour : repérage, exécution, résultats au modèle et au flux |
+| `backend/inference/diffusion.py` | Un tour du moteur diffusé, repris si coupé par la fenêtre |
+| `backend/inference/relances.py` | Les trois relances (tour vide, annonce, vérification) et ce qui les interdit |
+| `backend/inference/anti_boucle.py` | Anti-boucle unique : empreintes, note à la 3e, retrait à la 5e |
+| `backend/inference/voix.py` | Voix du harnais : messages `[harness]` |
+| `backend/inference/entree.py` | Requête et messages de la conversation au format des moteurs |
 | `backend/inference/pre_remplissage.py` | Relance d'une annonce en rouvrant le tour sur `<tool_call>` (llama-server) |
 | `backend/inference/harnais.py` | Conduite de la boucle d'outils : tours, relances, budget, radotage |
 | `backend/inference/engines_adapters/processus_llama_server.py` | Pilotage du sous-processus `llama-server` |

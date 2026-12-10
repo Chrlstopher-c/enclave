@@ -39,3 +39,11 @@ logs/
 
 # Projets générés en mode projet (racine par défaut du docker-compose)
 /projets/
+
+# Données locales et artefacts de bancs (jamais versionnés)
+/.data-native/
+*.db-shm
+*.db-wal
+/bancs/
+*.avant-*
+*.bak-*

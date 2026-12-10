@@ -1,5 +1,60 @@
 # STATE — EchoHub v2
 
+## CyberTiel chargé (2026-11-27 soir)
+- Demande de Chris : un 35B MoE débridé orienté cybersécurité. Retenu `peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF`
+  UD-IQ4_XS (17,7 Go, Ornith 1.5 débridé + imatrix cyber ; Cybench 15/43, 0 refus HarmBench selon l'auteur), écarté
+  RavenX (Qwen 3.6, aucun banc). Fichier sur /mnt/projects (/home plein), monté par `CYBERTIEL_DIR` (.env).
+- Balayage experts en RAM (100K, q8_0) : 24 → 10,1 Go ~22 tok/s ; 22 → 10,8 Go ~25 ; 21 → 11,2 Go ~26 (retenu, plan
+  éprouvé) ; 20 → 11,5 Go ~25 ; 18 → VRAM insuffisante. Moins rapide que Qwen 3.8 (38,7 tok/s, fichier 14 Go).
+  Appel d'outil vérifié. Script : /tmp/cybertiel/balayage.py. Le harnais n'a pas été repassé au banc avec lui.
+- Capture des requêtes au moteur : `_journaliser_requete` (adaptateur llama-server) écrit chaque requête si le dossier
+  /tmp/echohub-requetes existe dans le conteneur (absent = inactif).
+
+## Correctif 2026-11-25 matin
+- Appel d'outil aux arguments coupés (« { ») resté à l'historique → llama-server 500 sur chaque message suivant
+  (« moteur a échoué sans cause identifiable »). `noms_publics._publier_appel` le remplace par `{}`. Socle : ports LAN.
+- Arrêts en pleine tâche (« Corrigeons : » puis rien) : le modèle referme son tour après une annonce ; le harnais n'avait
+  qu'UN essai par message (pré-remplissage, inefficace ici). Désormais 2 essais (pré-remplissage puis voix [harness]),
+  réarmés après chaque appel joué (`relances.py`).
+
+## EN ATTENTE (2026-11-27) — décision de Chris sur la voie
+Chris (25/11) : « le modèle n'est qu'un assistant, d'aucune utilité, faut régler tout ça ». Rustines empilées depuis le
+25/11 = gain faible ; Hermes fait T1 en 2 min sur le même modèle (nous 11 min ou échec). Voies proposées : (1) hybride
+par défaut sur les projets (local pilote, Haiku code) + reproduire fidèlement Hermes mesuré 3 essais/tâche [reco] ;
+(2) hybride seul ; (3) local façon Hermes seul ; (4) autre modèle local. Rien de commité depuis la refonte.
+
+## Analyse session agar-io (2026-11-25 midi)
+- Arrêts : 3 fins de tour sur 4 non reconnues (« je passe à 8000 et je relance. », « Il faut une route… », « Je vais
+  soit ajouter… ») → détection élargie (`reprise._ANNONCE`, verbes relanc/passe à/route/serv), tests réels ajoutés.
+- Travail : jamais d'essai dans un vrai navigateur (curl seul) → page blanche, CSS/JS 404, bouton sans effet. L'env
+  annonçait à tort « Playwright » dans le shell : corrigé, il pointe le MCP `playwright` ; le socle exige l'essai
+  navigateur d'une app web. Jeu encore cassé : client codé en dur sur ws://<ip>:8000 alors que le LAN passe par
+  37932 → l'env impose des URL construites depuis `location`.
+
+## Apps de l'agent sur le réseau local (2026-11-25)
+- Ports atelier 3000/5173/8000/4173/5000 → tour 37930-37934, relayés par le nginx d'echohub (WebSocket compris) avec
+  le même auth.conf que l'interface (LAN libre, exclus et Internet sous mot de passe). Paires dans `ECHOHUB_APPS_AGENT`,
+  adresse annoncée à l'agent par `ECHOHUB_ADRESSE_LAN` (.env). `docker/nginx.conf` désormais monté (plus besoin de
+  reconstruire l'image). Vérifié : app d'essai servie depuis l'IP LAN, 502 propre sans app.
+
+## Refonte du harnais d'agent (2026-11-25) — PROJET.md, contrats dans docs/refonte-harnais-contrats.md
+- Fait, déployé (conteneurs recréés, image atelier reconstruite), NON commité. Lots : A outils (anglais, écriture vérifiée,
+  diff, sorties 40/60 sur disque, `chercher_outil`, déclarés seulement si utilisables), B boucle (`inference/` découpé,
+  3 relances, 1 anti-boucle, voix `[harness]`, pas de relance après question/`blocked:`), C socle (5 650 jetons prompt +
+  schémas contre 9 200 ; mémoire filtrée par projet ; bloc ATELIER), D commandes (`backend/commandes_fond`, fond auto
+  60 s ou `en_fond: true`, arrêt < 2 s, routes `/commandes/*`, événement SSE `commande_shell`), F chat (réflexion
+  repliée, une ligne par action, commande en direct avec boutons), G banc `bancs/harnais/` (`lancer.sh <étiquette>`,
+  `comparer.py ref autre`).
+- Correctifs après le 1er banc : modification sans effet = échec (155/162 appels no-op sur T1) ; demander quand
+  l'objet de la demande n'existe pas (T5) ; actions de fond en anglais (`start|logs|stop|list`).
+- Banc final (réf. → après, 1 essai par case, forte variance) : T2 89→52 s, T3 51→17 s, T4 49→41 s, tous OK ;
+  T1 API KO au plafond 900 s (réussie 1 fois sur 3 passages, 683 s ; le modèle s'enlise dans les tests async) ;
+  T5 question : 2 fois sur 3 en 15 s / 2 appels, 1 fois il décide seul de tout construire. Correctif « question suivie
+  d'une politesse » (relances.fin_voulue) ajouté après le 3e passage.
+- Limites connues : le `system` [harness] devient `user` à la frontière moteur (gabarit Qwen) ; T1 reste lent (72 appels,
+  conception SQLite refaite plusieurs fois) ; boutons Fond/Arrêter pas encore essayés par Chris ; SearXNG éteint par
+  défaut (start.sh le lance) ; disque à 95 %.
+
 - **Lancement complet (2026-11-18)** : `./start.sh` démarre démon Docker, tous les conteneurs (SearXNG sans redémarrage au boot), services utilisateur et affiche les adresses ; `./stop.sh` arrête tout sauf le démon ; test réel OK (4 conteneurs Up, HTTP 200), SearXNG remis éteint.
 
 ## Accès (2026-10-02)
@@ -250,7 +305,7 @@ calculé, on discute avec, il appelle réellement des outils, exécute du Python
 édite des fichiers dans son bac, et les présente dans le fil en artefacts cliquables.
 
 **8 domaines backend montés**, **413 tests Python verts**, typage TypeScript strict sans `any`.
-Accès local, LAN (`http://10.0.0.6:37820`) et **distant** depuis le 2026-08-16 : authentification
+Accès local, LAN (`http://<IP-LAN>:<port>`) et **distant** depuis le 2026-08-16 : authentification
 HTTP dans nginx, tunnel Cloudflare sans droits administrateur. L'interface est utilisable au
 téléphone depuis le 2026-08-15, et une génération y survit désormais à la mise en veille.
 

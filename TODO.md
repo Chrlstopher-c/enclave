@@ -1,6 +1,88 @@
 # TODO — EchoHub v2
 
-*Dernière mise à jour : 2026-10-01*
+*Dernière mise à jour : 2026-11-13*
+
+
+## Refonte du harnais (25/11/2026) — suite
+- [ ] Chris : essai réel (projet, commande longue, boutons « Passer en fond » / « Arrêter », artefact).
+- [ ] T1 encore lent (≈ 11 min, 72 appels contre 2 min chez Hermes) : analyser les journaux `bancs/harnais/resultats/`.
+- [ ] Atteindre ≤ 5 000 jetons fixes (5 650) : schémas d'outils à raccourcir.
+- [ ] Découper `engines_adapters/adaptateur_llama_cpp.py` (924 lignes) et `outils/contrat.py` (555).
+- [ ] Commit de la refonte (fichiers explicites, séparés des ~105 fichiers UI en attente).
+
+## Plan de remise à niveau (2026-11-13)
+
+Bilan fait avec Chris : ses plaintes et l'écart avec la vision. Ordre = priorité.
+Tout ce qui se trouve sous « Ancien backlog » date d'avant novembre : à relire avant de le reprendre.
+
+### 0. Juste après les profils (demandé le 2026-11-13)
+- [ ] **Refonte de l'interface, style Vercel.** Maquette validée le 2026-11-13 (artefact « EchoHub — maquette Vercel »).
+      Répartition voulue par Chris : Claude code le design (visuel, mise en page, animations), et tout le reste
+      (branchements, logique, tests) est confié à des sous-agents Haiku.
+      - [x] Fondations : Geist auto-hébergée, palette claire et sombre, bouton principal inversé, animations
+            partagées (`eh-entre`, `eh-pouls`, `eh-reflet`, `eh-curseur`, `eh-rayures`, `eh-souleve`), fondu de thème.
+      - [x] Coque : logo, onglets Sessions / Modèles / Système (fond qui glisse), pastille d'état du moteur.
+      - [x] Chat : un tour où l'agent agit devient une carte « run » avec sa frise d'étapes.
+      - [x] Chat : espace de travail à droite, onglets Agent (tâches, contexte), Aperçu (app intégrée), Terminal
+            (commandes relues dans le fil), Moteur (plan de chargement).
+      - [x] Chat : conversations groupées par projet (dégradé par projet, filtre), zone de saisie flottante.
+            Le serveur renvoie `projet` et `profil_id` dans la liste (fait par un sous-agent Haiku, relu).
+      - [x] Modèles, Système, Profils : en-têtes, onglets segmentés, cartes, badges, profils à monogramme.
+      - [ ] À mettre en service au go de Chris (construction de l'interface + redémarrage du backend), puis contrôle
+            visuel complet et peaufinage. Restes de la maquette non faits : anneau de contexte et @fichier dans la
+            saisie, liste « Services » avec historique dans Système, courbes de débit, Fichiers/Diff dans l'espace de
+            travail (le panneau Fichiers existant reste ouvert par son bouton).
+
+### A. L'agent local — ce qui gêne Chris au quotidien
+- [ ] **Vitesse** : le jeu de référence prend 24 min en 35B seul, 14 min 45 avec Haiku, contre 2 min 25 pour Haiku
+      seul. La réflexion du 35B domine. Pistes :
+      - réflexion plus courte en mode hybride ;
+      - supprimer les appels perdus : `find /` sur les captures playwright, tentatives sur `.echohub`, relances
+        après le plafond navigateur.
+      - (25/11, Chris) les réflexions du Qwen 3.8 35B sont trop longues : empêcher l'abus. Banc en cours
+        `bancs/capacites` (sans plafond vs `--reasoning-budget 2048` + message « conclus ») pour chiffrer
+        points perdus / temps gagné, puis régler `backend/inference/budget_reflexion.py` en conséquence.
+- [ ] **Passer au réglage mesuré le 25/11** (`bancs/moe`) : Qwen 3.8 35B, `--n-cpu-moe 16`, `-b/-ub 2048`, KV q8_0,
+      FA on → 38,7 tok/s et 1er jeton 10 s sur 14K (contre 27 tok/s / ~40 s en service). Plan de chargement à mettre
+      à jour quand Chris aura choisi le modèle.
+- [ ] **Arrêts en pleine tâche / annonce puis rend la main** : corrigés dans le harnais (relances, tâches ouvertes).
+      Reste à confirmer sur une longue tâche réelle.
+- [ ] **Relectures en boucle après une interruption ou un « continue »** : rappel après 8 lectures, anti-redite.
+      Reste à confirmer. Chris veut que le modèle puisse lui-même couper la relecture des fichiers déjà traités.
+- [ ] **Acharnement sur le navigateur** : plafond de 10 appels sans changement de code, test de fumée seulement.
+      Reste à confirmer.
+- [ ] **Version « Dynamic » du 35B non censuré** (mis de côté le 12/11). Recopier les précisions par couche
+      d'Unsloth (même architecture qu'Ornith 1.0 35B) sur les poids huihui. Construire Q3_K_XL (~17 Go) et
+      Q2_K_XL (~12 Go), puis mesurer vitesse et perplexité face au Q4_K_M, puis rejouer le jeu.
+
+### B. Usage hors de la tour
+- [ ] **Téléphone en direct** : l'app iPhone (echo-centre) ne voit une génération qu'à la fin si elle a été lancée
+      ailleurs. Correctif : se raccrocher à la génération en cours à l'ouverture
+      (`GET /chat/conversations/{id}/flux`). Il faut l'iPhone en USB et Impactor pour l'installer.
+- [ ] **Aperçu de l'app générée** : à rendre accessible hors de la tour, avec mise à jour en direct (HMR Vite non
+      relayé). Un seul aperçu existe pour tout l'atelier.
+- [ ] **Exporter un projet fini**, sans `.echohub/`, `.venv/` ni `node_modules/`.
+
+### C. Ce qui manque à la vision
+- [ ] **Écran « maison de l'agent »** : mémoire, méthodes, SYSTEM.md, visibles et modifiables dans l'app.
+- [ ] **Mémoire sémantique des conversations** : retrouver une conversation ou un passage par le sens (décision de
+      mai, jamais faite).
+- [ ] **Joindre un fichier qui n'est pas une image** à un message (PDF, texte, code).
+- [ ] **Installation pour tout le monde** : tutoriel au premier lancement, zéro friction.
+- [ ] **Comptes utilisateurs** : aujourd'hui, seul le mot de passe nginx protège l'accès, pas les données.
+- [ ] **Évaluation de la qualité des modèles** : en attente d'un modèle juge fiable.
+- [ ] **Vision du 9B sous vLLM** : version W4-LM8-VL prête, jamais testée sur GPU.
+
+### D. Ménage
+- [ ] Supprimer les projets de test `tetris-*` et `essai-harnais` dans le dossier projets.
+- [ ] Fichiers étrangers à la racine du dépôt, non suivis : `captures/`, `hub/`, `mockup*/`, `stockiop-copie/`,
+      `p.xlsx`, `x.mjs`, `mcp_server.py`, `.echoforge.yml`. Demander à Chris avant d'y toucher.
+- [ ] Dette de lint préexistante : `generation.py` et `depot.py` au-dessus de 500 lignes, `inference/__init__.py`
+      au-dessus de 1 000 lignes.
+
+---
+
+# Ancien backlog (avant novembre 2026)
 
 ## En cours
 

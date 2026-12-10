@@ -1,0 +1,6 @@
+name: echohub-v2
+type: web
+stack: custom
+port: 37920
+start: ./start.sh --docker
+stop: ./stop.sh --docker

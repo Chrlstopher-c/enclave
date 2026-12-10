@@ -142,12 +142,17 @@ travailler dans son bac de conversation.
   `suivre_taches`, CHERCHER avant de lire, corriger partout, écrire groupé, étapes VÉRIFIÉES, tout lancer
   soi-même, commandes non interactives, README, bilan honnête, et NOS NORMES DE CODE : fichier < 500
   lignes, fonction < 35, par domaine et non par couche, types obligatoires, try/except journalisé, venv/Bun,
-  tests unitaires). Le socle dit aussi qu'il n'y a pas de
-  petite borne d'appels : sous FORGE, aucun compte à rebours (`budget_outils`), seul le garde-fou absolu
-  (200 tours) est annoncé.
-- **Conduite de fin de tour** (`inference/fin_projet.py`, `suivi_taches.py`) : un tour sans appel est
-  relancé s'il est une pause, une annonce, un faux bilan, un fichier recopié dans le chat, ou s'il
-  laisse une tâche ouverte ; chaque relance en mode projet cite le dernier appel et son erreur.
+  tests unitaires). Pas de compte à rebours d'outils : seul le garde-fou absolu (200 tours) existe.
+- **Boucle d'outils** (`inference/boucle.py`, découpée : `appels.py` exécute, `diffusion.py` diffuse et
+  reprend une coupure, `relances.py` décide, `anti_boucle.py` surveille, `voix.py` parle, `entree.py` lit la
+  requête). Trois relances, par génération, en voix `[harness]` (message `system`, rendu `user` à la
+  frontière moteur) : (a) tour vide ou réflexion seule, une fois par appel joué ; (b) annonce sans appel,
+  une fois (pré-remplissage de l'appel si le moteur le permet) ; (c) mode projet, conclure après une
+  modification de code sans commande depuis, une fois. Un tour finissant par une question ou par
+  `blocked: <raison>` n'est jamais relancé. Anti-boucle unique : empreinte (outil, arguments normalisés,
+  résultat ou erreur) ; 3e occurrence identique ou cycle A-B-A-B → note ; 5e → outils retirés pour un tour
+  de bilan ; écriture réussie → remise à zéro ; résultat identique > 512 car. → renvoi au premier.
+  Les avis des commandes de fond (`backend.commandes_fond.avis_en_attente`) entrent au début de chaque tour.
 - **Panneau Fichiers** (`backend/projets/contenu.py`, `instantanes.modifications/diff`,
   `chat/projet/PanneauFichiers.tsx`) : arborescence et lecture lues sur le disque de l'hôte ;
   modifications et diff calculés dans l'atelier contre le dernier instantané (donc le tour courant).
@@ -157,6 +162,19 @@ travailler dans son bac de conversation.
 **Mode natif.** Même en natif, l'exécution passe par le conteneur atelier, publié sur `127.0.0.1`
 seulement (`ATELIER_URL=http://127.0.0.1:37923`, jeton obligatoire) et démarré par `start.sh`.
 Workspace et projets y sont des chemins de l'hôte (`ECHOHUB_ATELIERS_HOTE`, `ECHOHUB_PROJETS_HOTE`).
+
+## Commandes longues — `run_command` en flux, passage en fond, arrêt (domaine `commandes_fond`)
+
+- `run_command` (`outils/executer_commande.py`) lance la commande dans l'atelier (`/commandes/lancer`) : groupe de
+  processus propre, sorties stdout/stderr séparées, délai `timeout_s` (120 par défaut, 1800 max) tenu par l'atelier.
+- Le backend relit les journaux par position (`/commandes/{id}/sortie`) et émet l'événement SSE `commande` à chaque
+  morceau (`commandes_fond/emission.py`, `Diffusion` de la conversation, sans modifier `backend/chat`).
+- Passé 60 s sans fin (`FOND_AUTO_S`, ou `POST /commandes/{id}/fond`), le tour reçoit `exit_code: none (moved to
+  background, id …)`. La fin de la commande dépose un avis `[harness]` : `avis_en_attente(conversation_id)`, lu une fois.
+- `POST /commandes/{id}/arreter` tue le GROUPE dans l'atelier (SIGTERM, SIGKILL après 0,5 s) : moins de 2 s, enfants compris.
+  `GET /commandes?conversation_id=` liste les commandes d'une conversation.
+- Un seul registre de processus de fond dans l'atelier (`atelier/processus.py`) pour `serveur_fond` et les commandes ;
+  le préfixe `cmd_` est réservé aux commandes. Le registre du backend est en mémoire (perdu au redémarrage).
 
 ## L'auto-compaction du contexte — non destructive, réduit ce qui part AU MOTEUR
 
@@ -236,6 +254,19 @@ message assistant : c'est un événement de système, rendu distinct et sobre
   tous les modes outillés ; bloc maison ; bloc projet.
 - **Modèle** : défauts Qwen3.6 (top_k 20, min_p 0, rep 1.0, temp 0.6, presence 0.5) ; dans la
   boucle, seule la réflexion du dernier tour est gardée (le gabarit purgeait tout à chaque relance).
+
+## Les outils du harnais — langue, vérification, chargement à la demande (lot A, 2026-11-25)
+
+- **Une seule langue** : noms, arguments, valeurs d'énumération et sorties en anglais (`noms_publics.py` traduit
+  les noms internes français). `suivre_taches` : `todo|in_progress|done|blocked|abandoned`. Messages à Chris : français.
+- **Écriture vérifiée** (`fichiers_ecrire`, `verification_ecriture`) : fichier relu, lint de l'atelier (ruff, `node --check`,
+  sinon `lint: skipped`), `files_modified`. **Modification** (`fichiers_bac`) : un seul `ancien` exact, diff borné à 40 lignes.
+- **Sorties** : `contrat.tronque_debut_fin` (40 % début, 60 % fin, marqueur `[… N chars omitted …]`) ; la sortie complète
+  va dans `.echohub/sorties/<horodatage>.txt` du bac, lisible par `read_file` (`sorties.py`).
+- **Outils différés** (`differes.py`, `chercher_outil` = `tool_search`) : délégation, MCP et `creer_artefact` ne sont
+  déclarés qu'après recherche, par conversation (`registre.outils_differes()`).
+- **Disponibilité** (`registre.descriptions(actifs, hybride=, conversation_id=)`) : la délégation exige `hybride=True` ;
+  la recherche web n'est déclarée que si la sonde SearXNG répond (cache 5 min).
 
 ## Stack
 
