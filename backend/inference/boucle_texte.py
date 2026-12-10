@@ -23,7 +23,7 @@ _OUVERTURES_APPEL = ("<tool_call>", "<function=")
 _FERMETURES_APPEL = ("</tool_call>", "</function>")
 
 CONSIGNE_BOUCLE_TEXTE = (
-    "HARNESS: your last message was cut because you repeated the same passage over and over:\n"
+    "Your last message was cut because you repeated the same passage over and over:\n"
     "«{bloc}»\n"
     "Thinking it over again will not settle it. Stop reasoning in circles and CHECK the fact you are "
     "unsure about with a tool call now (read the log, run the test, print the value), then continue."

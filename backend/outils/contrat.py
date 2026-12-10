@@ -23,6 +23,24 @@ from pydantic import BaseModel, ConfigDict, Field
 # réparable ; déborder ne l'est pas.
 LONGUEUR_RESULTAT_MAX = 8_000
 
+# Part du début conservée quand un texte dépasse sa limite ; le reste de la limite va à la fin. Les erreurs
+# et les conclusions sont en fin de sortie, les en-têtes en début : on garde les deux.
+PART_DEBUT = 0.4
+
+
+def tronque_debut_fin(texte: str, limite: int) -> str:
+    """40 % du début et 60 % de la fin de `texte`, le milieu remplacé par un marqueur. Sans effet s'il tient.
+
+    Le marqueur dit combien de caractères ont été omis, pour que le modèle sache ce qui manque et puisse
+    relire la sortie complète (son chemin est donné par l'appelant).
+    """
+    if len(texte) <= limite:
+        return texte
+    debut = int(limite * PART_DEBUT)
+    fin = limite - debut
+    omis = len(texte) - debut - fin
+    return f"{texte[:debut]}\n[… {omis} chars omitted …]\n{texte[len(texte) - fin:]}"
+
 
 class DescriptionOutil(BaseModel):
     """Déclaration d'un outil au format attendu par les gabarits de conversation."""
@@ -105,6 +123,8 @@ class ContexteExecution(BaseModel):
     # pointe sur le dossier du projet, et les fichiers écrits ne sont PAS rattachés à la conversation :
     # une app de cinquante fichiers ne doit pas produire cinquante cartes.
     projet: str | None = None
+    # Mode hybride choisi pour la conversation (projet seulement) : `mode_hybride` verrouille alors l'écriture.
+    hybride: bool = False
 
 
 class EchecOutil(Exception):
@@ -136,10 +156,10 @@ class ResultatOutil(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
     def tronque(self) -> ResultatOutil:
+        """Version bornée sans écriture sur disque. Le registre passe par `sorties` pour garder le texte complet."""
         if len(self.texte) <= LONGUEUR_RESULTAT_MAX:
             return self
-        coupe = self.texte[:LONGUEUR_RESULTAT_MAX]
-        return self.model_copy(update={"texte": f"{coupe}\n\n[résultat tronqué à {LONGUEUR_RESULTAT_MAX} caractères]"})
+        return self.model_copy(update={"texte": tronque_debut_fin(self.texte, LONGUEUR_RESULTAT_MAX)})
 
 
 # Un outil s'exécute de façon asynchrone : le seul outil du MVP fait un appel réseau, et bloquer la

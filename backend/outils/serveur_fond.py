@@ -18,7 +18,10 @@ from backend.outils.bac_a_sable import chemin_dans_atelier, emplacement_atelier,
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
 from backend.outils.garde_fous import CommandeRefusee, verifier_commande
 
-ACTIONS = ("lancer", "journal", "arreter", "lister")
+ACTIONS = ("start", "logs", "stop", "list")
+# Valeurs publiques en anglais (story 1.2) ; l'atelier garde ses actions internes. Le français reste accepté.
+_INTERNE = {"start": "lancer", "logs": "journal", "stop": "arreter", "list": "lister",
+            "lancer": "lancer", "journal": "journal", "arreter": "arreter", "lister": "lister"}
 
 DESCRIPTION = DescriptionOutil(
     nom="serveur_fond",
@@ -26,9 +29,9 @@ DESCRIPTION = DescriptionOutil(
         "Runs a long-lived process in the background of the workshop (dev server, API, watcher) and "
         "lets you read its log or stop it. Use it for anything that never exits by itself, such as "
         "`bun run dev --host 0.0.0.0 --port 5173` or `uvicorn app:app --port 8000`: running those with "
-        "`executer_commande` would block until timeout. After `lancer`, wait a few seconds (`sleep 3`), "
-        "check the log with `journal`, then test it with `executer_commande` and `curl -s localhost:<port>`. "
-        "Stop it with `arreter` when done."
+        "`executer_commande` would block until timeout. After `start`, check the log with `logs` "
+        "(retry once if empty), then test it with `executer_commande` and `curl -s localhost:<port>`. "
+        "Stop it with `stop` when done."
     ),
     parametres={
         "type": "object",
@@ -48,14 +51,14 @@ def _formater(action: str, reponse: dict[str, Any]) -> str:
     if action == "lister":
         processus = reponse.get("processus", [])
         if not processus:
-            return "Aucun processus de fond dans ce dossier."
-        return "\n".join(f"- {p['nom']} : {'vivant' if p['vivant'] else 'terminé'} (pid {p['pid']}) — {p['commande']}"
+            return "No background process in this folder."
+        return "\n".join(f"- {p['nom']}: {'running' if p['vivant'] else 'finished'} (pid {p['pid']}) — {p['commande']}"
                          for p in processus)
-    etat = "vivant" if reponse.get("vivant") else f"terminé (code {reponse.get('code_retour')})"
-    lignes = [f"Processus « {reponse.get('nom')} » : {etat}, pid {reponse.get('pid')}, "
-              f"depuis {reponse.get('depuis_s')} s."]
+    etat = "running" if reponse.get("vivant") else f"finished (exit code {reponse.get('code_retour')})"
+    lignes = [f"Process « {reponse.get('nom')} »: {etat}, pid {reponse.get('pid')}, "
+              f"for {reponse.get('depuis_s')} s."]
     if reponse.get("journal"):
-        lignes.append(f"Journal (fin) :\n{reponse['journal']}")
+        lignes.append(f"Log (tail):\n{reponse['journal']}")
     return "\n\n".join(lignes)
 
 
@@ -63,12 +66,12 @@ def _charge(arguments: dict[str, Any], contexte: ContexteExecution, action: str)
     racine, sous_dossier = emplacement_atelier(contexte.racine_bac)
     nom = str(arguments.get("nom", "")).strip()
     if action != "lister" and not nom:
-        raise EchecOutil('Missing `nom`. Example: {"action": "lancer", "nom": "web", "commande": "bun run dev"}')
+        raise EchecOutil('Missing `nom`. Example: {"action": "start", "nom": "web", "commande": "bun run dev"}')
     charge: dict[str, object] = {"racine": racine, "sous_dossier": sous_dossier, "nom": nom}
     if action == "lancer":
         commande = str(arguments.get("commande", "")).strip()
         if not commande:
-            raise EchecOutil("Missing `commande` for action `lancer`.")
+            raise EchecOutil("Missing `commande` for action `start`.")
         try:
             verifier_commande(commande, chemin_dans_atelier(contexte.racine_bac))
         except CommandeRefusee as exc:
@@ -83,15 +86,15 @@ def _charge(arguments: dict[str, Any], contexte: ContexteExecution, action: str)
 
 
 async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
-    action = str(arguments.get("action", "")).strip().lower()
-    if action not in ACTIONS:
+    action = _INTERNE.get(str(arguments.get("action", "")).strip().lower(), "")
+    if not action:
         raise EchecOutil(f"Unknown action « {action} ». Use one of: {', '.join(ACTIONS)}.")
     preparer_bac(contexte.racine_bac)
     charge = _charge(arguments, contexte, action)
     try:
         reponse = await asyncio.to_thread(piloter_processus, action, charge)
     except (AtelierInjoignable, RefusProcessus) as exc:
-        raise EchecOutil(f"Échec : {exc}") from exc
+        raise EchecOutil(f"Failed: {exc}") from exc
     logger.info("serveur_fond {} « {} »", action, charge.get("nom"))
     return _formater(action, reponse)
 

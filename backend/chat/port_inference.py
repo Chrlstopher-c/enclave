@@ -81,6 +81,8 @@ class RequeteGeneration(BaseModel):
     outils_actifs: list[str] | None = None
     # Projet confié : l'exécution des outils se fait dans son dossier.
     projet: str | None = None
+    # Mode hybride de la conversation : verrou d'écriture du modèle local, code confié à Haiku.
+    hybride: bool = False
 
 
 class OccupationContexte(BaseModel):

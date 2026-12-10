@@ -103,6 +103,10 @@ _COLONNES_ADDITIVES: tuple[tuple[str, str, str], ...] = (
     ("chat_reglages", "outils_actifs", "ALTER TABLE chat_reglages ADD COLUMN outils_actifs TEXT"),
     # Projet confié à la conversation (nom d'un dossier de la racine des projets). NULL = aucun.
     ("chat_reglages", "projet", "ALTER TABLE chat_reglages ADD COLUMN projet TEXT"),
+    # Mode hybride choisi pour la conversation (0/1). Coupé par défaut, y compris pour les conversations existantes.
+    ("chat_reglages", "hybride", "ALTER TABLE chat_reglages ADD COLUMN hybride INTEGER NOT NULL DEFAULT 0"),
+    # Profil lié à la conversation (`chat_profils.id`). NULL = réglages propres.
+    ("chat_reglages", "profil_id", "ALTER TABLE chat_reglages ADD COLUMN profil_id TEXT"),
 )
 
 # Créé après les ALTER : sur une base existante, l'index porterait sur une colonne qui n'existe

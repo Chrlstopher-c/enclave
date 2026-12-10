@@ -21,6 +21,10 @@ import re
 import shlex
 
 DOSSIER_RESERVE = ".echohub"
+MESSAGE_RESERVE = ("Refused: `.echohub` holds the harness snapshots, do not write or delete there. Read a saved "
+                   "command output with `read_file` (paths under `.echohub/sorties/`) instead.")
+# Programmes qui ne font que lire : ils peuvent toucher une sortie gardée, jamais la modifier.
+LECTURE = frozenset({"cat", "head", "tail", "grep", "rg", "wc", "less", "more", "file", "stat", "ls", "diff"})
 # Racines vues DANS l'atelier : y toucher hors de son propre dossier est refusé.
 RACINES_PARTAGEES = ("/projets", "/workspace")
 # Hors de son dossier, seul le temporaire peut être détruit.
@@ -29,23 +33,23 @@ SEPARATEURS = frozenset({";", "&&", "||", "|", "&", "\n", "(", ")"})
 
 _REGLES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(motif), raison) for motif, raison in (
-        (r"\bmkfs(\.\w+)?\b", "formater un système de fichiers"),
-        (r"\bdd\b[^;&|]*\bof=/dev/", "écrire directement sur un périphérique"),
-        (r">\s*/dev/(sd|nvme|hd|vd|mmcblk)", "écrire directement sur un disque"),
-        (r"(^|[;&|(\s])(shutdown|reboot|halt|poweroff)\b", "arrêter ou redémarrer la machine"),
-        (r":\s*\(\s*\)\s*\{", "bombe de processus"),
-        (r"(^|[;&|(\s])(killall|pkill)\b", "tuer des processus par nom (l'atelier lui-même en mourrait) — "
-                                           "utiliser `serveur_fond` action arreter, ou `kill <pid>`"),
-        (r"\bkill\s+(-\w+\s+)*-?1\b", "tuer tous les processus ou le processus 1"),
-        (r"\bgit\s+push\b", "publier vers un dépôt distant — c'est à l'utilisateur de le faire"),
-        (r"\b(npm|bun|yarn|pnpm|cargo|poetry)\s+publish\b", "publier un paquet — c'est à l'utilisateur de le faire"),
-        (r"\btwine\s+upload\b", "publier un paquet — c'est à l'utilisateur de le faire"),
-        (r"(^|[;&|(\s])(ssh|scp|sftp|rsync\s[^;&|]*:)\s", "se connecter à une machine distante"),
+        (r"\bmkfs(\.\w+)?\b", "formatting a filesystem is never allowed in the workshop"),
+        (r"\bdd\b[^;&|]*\bof=/dev/", "writing straight to a device; write a file in your folder instead"),
+        (r">\s*/dev/(sd|nvme|hd|vd|mmcblk)", "writing straight to a disk; write a file in your folder instead"),
+        (r"(^|[;&|(\s])(shutdown|reboot|halt|poweroff)\b", "stopping or rebooting the machine is not yours to do"),
+        (r":\s*\(\s*\)\s*\{", "fork bomb"),
+        (r"(^|[;&|(\s])(killall|pkill)\b", "killing processes by name would kill the workshop itself; stop your own background "
+                                           "process with `background_process` (action stop), or `kill <pid>` on its pid"),
+        (r"\bkill\s+(-\w+\s+)*-?1\b", "killing every process or PID 1; kill only the PID of your own process"),
+        (r"\bgit\s+push\b", "pushing to a remote repository is the user's job; commit locally and say so"),
+        (r"\b(npm|bun|yarn|pnpm|cargo|poetry)\s+publish\b", "publishing a package is the user's job; build it and say so in your answer"),
+        (r"\btwine\s+upload\b", "publishing a package is the user's job; build it and say so in your answer"),
+        (r"(^|[;&|(\s])(ssh|scp|sftp|rsync\s[^;&|]*:)\s", "connecting to a remote machine is out of scope; work inside the workshop"),
         (r"\bplaywright\s+install\b|\bpuppeteer\b[^;&|]*\binstall\b",
-         "installer un navigateur : un navigateur est déjà branché — outil `playwright` via `mcp_appeler` "
-         "(méthode `serveur-et-interface`)"),
+         "installing a browser: one is already connected — use the `playwright` server through "
+         "`mcp_call_tool` instead"),
         (r"(^|[;&|(\s])(systemctl|crontab|docker|mount|umount|chroot)\b",
-         "administrer le système hôte (indisponible et hors du périmètre)"),
+         "administering the host system is out of scope; work inside your folder"),
     )
 )
 
@@ -80,8 +84,8 @@ def _segments(jetons: list[str]) -> list[list[str]]:
 
 def _hors_dossier(chemin: str, racine: str) -> str:
     """Refus lisible par un 9B (2026-11-10) : l'ancien message lui faisait croire à un bug d'affichage."""
-    return (f"Refused: « {chemin} » is outside your project. You are already in {racine} (the shell's "
-            "current directory): use `.` or relative paths. Outside the project only /tmp is available.")
+    return (f"Refused: `{chemin}` is outside your project. You are already in {racine} (the shell's "
+            "current directory): use `.` or a relative path instead. Outside the project only /tmp is available.")
 
 
 def _dedans(chemin: str, racine: str) -> bool:
@@ -92,13 +96,20 @@ def _resoudre(jeton: str, cwd: str) -> str:
     return posixpath.normpath(jeton if jeton.startswith("/") else posixpath.join(cwd, jeton))
 
 
-def _verifier_chemin(jeton: str, cwd: str, racine: str) -> None:
+def _sortie_gardee(valeur: str, cwd: str, racine: str) -> bool:
+    """Le jeton désigne-t-il une sortie gardée (`.echohub/sorties/`), ouverte en lecture seule ?"""
+    return _dedans(_resoudre(valeur, cwd), posixpath.join(racine, DOSSIER_RESERVE, "sorties"))
+
+
+def _verifier_chemin(jeton: str, cwd: str, racine: str, lecture: bool = False) -> None:
     """Un jeton qui désigne un dossier partagé ou remonte au-dessus de la racine doit rester dedans."""
     valeur = jeton.split("=", 1)[1] if jeton.startswith("-") and "=" in jeton else jeton
     if "://" in valeur:
         return
     if DOSSIER_RESERVE in valeur.split("/"):
-        raise CommandeRefusee(f"« {DOSSIER_RESERVE} » contient les instantanés du harnais : interdit d'y toucher.")
+        if lecture and _sortie_gardee(valeur, cwd, racine):
+            return
+        raise CommandeRefusee(MESSAGE_RESERVE)
     absolu = valeur.startswith("/")
     partage = absolu and any(_dedans(posixpath.normpath(valeur), r) for r in RACINES_PARTAGEES)
     if (partage or ".." in valeur.split("/")) and not _dedans(_resoudre(valeur, cwd), racine):
@@ -111,11 +122,12 @@ def _verifier_destruction(programme: str, args: list[str], cwd: str, racine: str
         return
     for cible in (a for a in args if not a.startswith("-")):
         if cible in _CIBLES_INTERDITES and (recursif or cible in ("/", "/*")):
-            raise CommandeRefusee(f"`{programme} {cible}` détruirait tout un dossier. Nomme précisément ce "
-                                  "que tu supprimes (ex. `rm -rf dist`).")
+            raise CommandeRefusee(f"Refused: `{programme} {cible}` would delete a whole folder. Name exactly "
+                                  "what you delete instead (e.g. `rm -rf dist`).")
         absolu = _resoudre(cible, cwd)
         if not _dedans(absolu, racine) and not any(_dedans(absolu, t) for t in HORS_DOSSIER_DESTRUCTIBLE):
-            raise CommandeRefusee(f"`{programme}` sur « {cible} » ({absolu}) : hors de ton dossier ({racine}).")
+            raise CommandeRefusee(f"Refused: `{programme}` on `{cible}` ({absolu}) is outside your folder "
+                                  f"({racine}). Use a path inside it instead.")
 
 
 def _programme(segment: list[str]) -> tuple[str, list[str]]:
@@ -132,12 +144,14 @@ def verifier_commande(commande: str, racine: str) -> None:
     """Lève `CommandeRefusee` si `commande`, lancée dans `racine` (chemin vu de l'atelier), enfreint un garde-fou."""
     for motif, raison in _REGLES:
         if motif.search(commande):
-            raise CommandeRefusee(f"Commande refusée par le harnais : {raison}.")
+            raise CommandeRefusee(f"Refused by the harness: {raison}.")
     cwd = racine
+    if DOSSIER_RESERVE in commande and re.search(r">|\btee\b", commande):
+        raise CommandeRefusee(MESSAGE_RESERVE)
     for segment in _segments(_jetons(commande)):
         programme, args = _programme(segment)
         for jeton in args:
-            _verifier_chemin(jeton, cwd, racine)
+            _verifier_chemin(jeton, cwd, racine, lecture=programme in LECTURE)
         if programme == "cd":
             cwd = _resoudre(args[0], cwd) if args and not args[0].startswith("-") else "/root"
         elif programme in ("rm", "rmdir", "shred", "chmod", "chown", "unlink"):
@@ -147,7 +161,7 @@ def verifier_commande(commande: str, racine: str) -> None:
 def verifier_code_python(code: str, racine: str) -> None:
     """Version allégée pour du Python : chemins littéraux vers un dossier partagé, dossier réservé."""
     if DOSSIER_RESERVE in code:
-        raise CommandeRefusee(f"« {DOSSIER_RESERVE} » contient les instantanés du harnais : interdit d'y toucher.")
+        raise CommandeRefusee(MESSAGE_RESERVE)
     for chemin in _CHEMIN_PYTHON.findall(code):
         if not _dedans(posixpath.normpath(chemin), racine):
             raise CommandeRefusee(_hors_dossier(chemin, racine))

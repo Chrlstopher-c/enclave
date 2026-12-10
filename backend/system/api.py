@@ -11,10 +11,17 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from backend.system.etat_services import EtatService, etats_services
 from backend.system.modeles import ProfilMachine
 from backend.system.profil import profil_machine
 
 routeur = APIRouter(prefix="/system", tags=["system"])
+
+
+@routeur.get("/services", response_model=list[EtatService], summary="État des services, sondés maintenant")
+async def lire_services() -> list[EtatService]:
+    """Moteur, atelier, navigateur de test, recherche web et relais Haiku ; sondes concurrentes, jamais d'erreur."""
+    return await etats_services()
 
 
 # Route synchrone volontairement : la mesure peut lancer un sous-processus (nvidia-smi) et bloquer

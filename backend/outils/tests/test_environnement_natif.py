@@ -97,5 +97,18 @@ def test_le_materiel_est_une_information_d_environnement(tmp_path: Path, monkeyp
     assert bloc_materiel() == "" and "Hardware" not in bloc_environnement(tmp_path, "p")
     monkeypatch.setenv("ECHOHUB_ATELIER_MATERIEL", "Wi-Fi adapter wlan0")
     assert bloc_materiel() == "<env>\nHardware available in your shell: Wi-Fi adapter wlan0\n</env>"
-    assert "Scratch space: /tmp\nHardware available in your shell: Wi-Fi adapter wlan0\nFiles:" in \
-        bloc_environnement(tmp_path, "p")
+    bloc = bloc_environnement(tmp_path, "p")
+    assert "Hardware available in your shell: Wi-Fi adapter wlan0\nFiles:" in bloc and "pnpm" in bloc
+
+
+def test_le_bloc_donne_les_url_lan_des_apps(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Chris, 2026-11-25 : ouvrir depuis le réseau local l'app que l'agent lance dans l'atelier."""
+    monkeypatch.setenv("ECHOHUB_APPS_AGENT", "37930:3000 37931:5173")
+    monkeypatch.setenv("ECHOHUB_ADRESSE_LAN", "hote.example")
+    bloc = bloc_environnement(tmp_path, "demo")
+    assert "3000 → http://hote.example:37930" in bloc and "5173 → http://hote.example:37931" in bloc
+
+
+def test_sans_apps_declarees_aucune_ligne_lan(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("ECHOHUB_APPS_AGENT", raising=False)
+    assert "LAN access" not in bloc_environnement(tmp_path, "demo")

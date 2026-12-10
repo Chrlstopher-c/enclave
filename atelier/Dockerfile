@@ -32,6 +32,18 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash
 
+# Outillage de projet (story 4.1) : pnpm (via corepack, déjà livré par Node 22), Go, redis-server (base légère,
+# démarrée par l'agent à la demande). Rust est posé à part, en rustup minimal, sous /usr/local pour être partagé.
+RUN corepack enable && corepack prepare pnpm@latest --activate \
+    && apt-get update && apt-get install -y --no-install-recommends golang-go redis-server \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable \
+    && rustc --version && cargo --version
+
 # Ubuntu 24.04 marque l'environnement Python comme « externally managed » (PEP 668) et refuse
 # `pip install` global sans `--break-system-packages`. L'agent, lui, tape `pip install <pkg>` sans
 # ce drapeau : retirer le marqueur lui rend ce réflexe fonctionnel. Assumé — l'atelier est jetable
@@ -49,13 +61,13 @@ RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
 # service, ni dans le python système que l'agent modifie à volonté.
 RUN python3 -m venv /opt/mcp-venv \
     && /opt/mcp-venv/bin/pip install --no-cache-dir "mcp==1.27.1" uvicorn loguru pydantic-settings pexpect pyte
-COPY serveur.py processus.py apercu.py mcp_http.py ./
+COPY serveur.py processus.py commandes.py apercu.py mcp_http.py ./
 
 # `doc` : documentation d'un module installé (signatures, docstrings, liens officiels), lue sur place.
 # `verifier` : contrôle en une commande ce que l'agent vient d'écrire (syntaxe, ruff, normes de taille,
 # branchement au projet, fonctions mortes, tests liés). Code monté depuis le dépôt (atelier/verifier, atelier/doc) :
 # une retouche y prend effet sans reconstruire l'image.
-RUN pip install --no-cache-dir --break-system-packages ruff pytest \
+RUN pip install --no-cache-dir --break-system-packages ruff pytest uv \
     && printf '#!/bin/sh\nexec python3 /opt/echohub/verifier "$@"\n' > /usr/local/bin/verifier \
     && chmod +x /usr/local/bin/verifier \
     && printf '#!/bin/sh\nexec python3 /opt/echohub/doc "$@"\n' > /usr/local/bin/doc \

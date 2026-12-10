@@ -79,13 +79,61 @@ poser_authentification() {
     cat > "$fichier" <<'CONF'
 auth_basic "EchoHub";
 auth_basic_user_file /etc/nginx/.htpasswd;
-# `satisfy any` + `allow 127.0.0.1` : seul le healthcheck interne du conteneur passe sans mot de
-# passe. LAN, tunnel et navigateur de l'hôte arrivent par le NAT de Docker sous une autre adresse.
+# `satisfy any` : passent sans mot de passe le healthcheck interne (127.0.0.1) et, sauf
+# ECHOHUB_AUTH_HOTE_LIBRE=0, le navigateur de la tour elle-même (passerelle du réseau Docker).
+# LAN, relais et tunnel gardent leur adresse d'origine à travers le NAT : ils restent soumis au mot de passe.
 satisfy any;
 allow 127.0.0.1;
-deny all;
 CONF
+    local passerelle
+    passerelle="$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')"
+    if [ "${ECHOHUB_AUTH_HOTE_LIBRE:-1}" != "0" ] && [ -n "$passerelle" ]; then
+        printf 'allow %s;\n' "$passerelle" >> "$fichier"
+        journal "authentification web : la tour elle-même (${passerelle}) passe sans mot de passe"
+    fi
+    # Réseau de la maison sans mot de passe (Chris, 2026-11-25), SAUF les machines qui relaient Internet (le Pi
+    # et ses tunnels) : listées dans ECHOHUB_AUTH_EXCLUS, refusées avant l'autorisation du réseau, elles gardent
+    # le mot de passe. Premier allow/deny qui correspond = règle appliquée.
+    local adresse
+    for adresse in ${ECHOHUB_AUTH_EXCLUS:-}; do
+        printf 'deny %s;\n' "$adresse" >> "$fichier"
+    done
+    for adresse in ${ECHOHUB_AUTH_RESEAUX_LIBRES:-}; do
+        printf 'allow %s;\n' "$adresse" >> "$fichier"
+        journal "authentification web : le réseau ${adresse} passe sans mot de passe"
+    done
+    printf 'deny all;\n' >> "$fichier"
     journal "authentification web : ACTIVE pour l'utilisateur « ${ECHOHUB_AUTH_USER} »"
+}
+
+# Apps de l'agent sur le réseau local : chaque paire « port_tour:port_atelier » de ECHOHUB_APPS_AGENT devient un
+# serveur nginx qui relaie vers l'atelier, WebSocket compris (rechargement à chaud). Même auth.conf que l'interface :
+# le LAN passe librement, les machines exclues et tout le reste gardent le mot de passe. Le résolveur Docker permet
+# de démarrer même si l'atelier est arrêté (502 jusqu'à son retour, au lieu d'un nginx qui refuse de démarrer).
+poser_apps_agent() {
+    local fichier="/etc/nginx/apps-agent.conf" paire tour atelier
+    : > "$fichier"
+    for paire in ${ECHOHUB_APPS_AGENT:-}; do
+        tour="${paire%%:*}"; atelier="${paire##*:}"
+        cat >> "$fichier" <<CONF
+server {
+    listen ${tour};
+    include /etc/nginx/auth.conf;
+    resolver 127.0.0.11 valid=30s;
+    location / {
+        set \$cible http://echohub-atelier:${atelier};
+        proxy_pass \$cible;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+CONF
+        journal "app de l'agent : port ${tour} de la tour -> port ${atelier} de l'atelier"
+    done
 }
 
 terminer() {
@@ -97,6 +145,7 @@ terminer() {
 mkdir -p "${MODELS_DIR:-/data/models}" "${XDG_DATA_HOME:-/data/user}"
 neutraliser_memoire_unifiee
 poser_authentification
+poser_apps_agent
 marquer_assets
 tracer_moteur
 

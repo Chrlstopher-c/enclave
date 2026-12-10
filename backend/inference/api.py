@@ -210,6 +210,20 @@ async def charger_modele(requete: RequeteChargement) -> StatutInference:
         raise _en_http(exc) from exc
 
 
+class PlanEprouveResume(BaseModel):
+    """Une entrée du magasin des plans éprouvés : l'identifiant du modèle et son plan."""
+
+    identifiant: str
+    plan: PlanChargement
+    enregistre_le: str | None = None
+
+
+@router.get("/plans-eprouves", response_model=list[PlanEprouveResume])
+def lister_plans_eprouves() -> list[PlanEprouveResume]:
+    """Tous les plans qui ont réellement chargé un modèle ; liste vide si le magasin est vide."""
+    return [PlanEprouveResume(identifiant=i, plan=p) for i, p in plans_eprouves.tous().items()]
+
+
 @router.get("/plans-eprouves/{identifiant:path}", response_model=PlanChargement)
 def lire_plan_eprouve(identifiant: str) -> PlanChargement:
     """Le dernier plan qui a réellement chargé ce modèle ; 404 s'il n'a jamais abouti."""

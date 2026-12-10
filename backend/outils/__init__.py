@@ -37,23 +37,38 @@ from backend.outils.socle import composer, construire
 from backend.outils.suivre_taches import liste_taches, taches_detaillees, taches_ouvertes
 
 
-def prompt_socle(modele: str = "", actifs: Sequence[str] | None = None, projet: str | None = None) -> str:
+def prompt_socle(modele: str = "", actifs: Sequence[str] | None = None, projet: str | None = None,
+                 hybride: bool = False) -> str:
     """Socle correspondant aux outils réellement enregistrés à cet instant.
 
     `modele` est l'identifiant du modèle RÉELLEMENT chargé, transmis par l'appelant : le domaine
     `outils` ne connaît pas `inference` et n'a pas à le découvrir. Vide, le socle n'affirme aucune
     identité — mieux vaut qu'il se taise que de nommer un modèle qui n'est pas celui qui répond.
     """
-    declarees = descriptions(actifs)
+    declarees = descriptions(actifs, hybride=hybride)
     if not declarees:
         return construire(declarees, modele, projet)
     regenerer_awareness(declarees, projet)
-    socle = construire(declarees, modele, projet, maison=_bloc_maison())
+    noms = {d.nom for d in declarees}
+    socle = construire(declarees, modele, projet, maison=_bloc_maison("lire_fichier" in noms, projet), hybride=hybride)
+    if actifs is not None:
+        socle = f"{socle}\n\n{_limite_capacites(declarees)}"
     if projet:
         return f"{socle}\n\n{_bloc_env(projet)}".rstrip()
+    if "executer_commande" not in noms:
+        # Sans shell, la machine (GPU, adaptateurs) est hors de portée : la décrire la ferait proposer.
+        return socle.rstrip()
     from backend.outils.environnement import bloc_materiel
 
     return f"{socle}\n\n{bloc_materiel()}".rstrip()
+
+
+def _limite_capacites(declarees: Sequence[DescriptionOutil]) -> str:
+    """Rappel explicite quand la conversation restreint les outils (profil) : rien d'autre n'est disponible."""
+    noms = ", ".join(f"`{d.nom}`" for d in declarees)
+    return (f"THIS CONVERSATION'S ABILITIES: your tools here are {noms}, and nothing else. When you describe "
+            "what you can do, describe only these. Never offer work that needs files, a shell, servers or the "
+            "machine's hardware unless a tool above does it.")
 
 
 def _bloc_env(projet: str) -> str:
@@ -68,23 +83,23 @@ def _bloc_env(projet: str) -> str:
         return ""
 
 
-def _bloc_maison() -> str:
+def _bloc_maison(fichiers: bool = True, projet: str | None = None) -> str:
     """Bloc de la maison de l'agent ; vide si elle est inaccessible — le socle part sans, jamais en échec."""
     try:
-        return bloc_socle()
+        return bloc_socle(fichiers, projet)
     except Exception as exc:  # noqa: BLE001 — la maison est un plus, jamais une condition
         logger.warning("Maison de l'agent indisponible : {}", exc)
         return ""
 
 
 def prompt_systeme(prompt_conversation: str, modele: str = "",
-                   actifs: Sequence[str] | None = None, projet: str | None = None) -> str:
+                   actifs: Sequence[str] | None = None, projet: str | None = None, hybride: bool = False) -> str:
     """Prompt système complet : socle d'abord, prompt de la conversation ensuite.
 
     C'est le seul point d'entrée que la génération doit utiliser. Composer ailleurs ferait exister
     un chemin où le socle est oublié — et ce chemin serait justement celui où le modèle affabule.
     """
-    return composer(prompt_socle(modele, actifs, projet), prompt_conversation)
+    return composer(prompt_socle(modele, actifs, projet, hybride), prompt_conversation)
 
 
 __all__ = [

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, PieceJointe, RequeteGeneration
 from backend.inference import MoteurChat
@@ -30,13 +31,6 @@ from backend.inference.engines_adapters.contrat import (
 
 CONVERSATION_ID = "conversation-multimodale"
 
-@pytest.fixture(autouse=True)
-def _harnais_d_origine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ces cas décrivent la conduite d'origine (6 tours puis couperet, sans relance) : ils la figent,
-    le défaut étant passé à FORGE (prolongations illimitées, relance des tours muets)."""
-    from backend.inference import harnais
-
-    monkeypatch.setattr(harnais, "DEFAUT", harnais.ECHOHUB)
 
 
 
@@ -72,7 +66,7 @@ def test_une_piece_jointe_devient_une_partie_image_chemin_dans_le_contenu_moteur
     monkeypatch: Any,
 ) -> None:
     capture = SuperviseurCapture()
-    monkeypatch.setattr(domaine_inference, "superviseur", capture)
+    brancher_superviseur(monkeypatch, capture)
 
     requete = RequeteGeneration(
         messages=[
@@ -88,7 +82,7 @@ def test_une_piece_jointe_devient_une_partie_image_chemin_dans_le_contenu_moteur
 
     _consommer(requete)
 
-    assert len(capture.appels) == 1
+    assert len(capture.appels) <= 2, "au plus une relance de tour muet après le premier tour"
     message = capture.appels[0][0]
     assert isinstance(message.content, list)
     assert message.content[0] == PartieTexte(text="Regarde cette photo")
@@ -104,7 +98,7 @@ def test_un_message_sans_piece_jointe_garde_un_contenu_texte_simple(monkeypatch:
     """Non-régression : la forme d'avant ce lot doit rester intacte pour l'écrasante majorité
     des messages, qui n'ont pas de pièce jointe."""
     capture = SuperviseurCapture()
-    monkeypatch.setattr(domaine_inference, "superviseur", capture)
+    brancher_superviseur(monkeypatch, capture)
 
     requete = RequeteGeneration(
         messages=[MessageInference(role="user", contenu="Bonjour")],

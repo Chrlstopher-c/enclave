@@ -1,52 +1,36 @@
-"""Outil `executer_commande` — une commande shell réelle, dans le bac de la conversation.
+"""Outil `run_command` — une commande shell réelle, dans l'atelier, dans le dossier de la conversation.
 
-Complément d'`executer_python`, et non son doublon : ce qu'un modèle a besoin de faire déborde
-régulièrement de l'interpréteur Python — compiler (`gcc`, `as`, `ld`), appeler un service avec
-`curl`, cloner un dépôt, inspecter une archive. Sans cet outil, un modèle capable de la tâche
-échoue sur l'absence de moyen, et le harnais est seul en cause.
+Complément d'`executer_python`, et non son doublon : ce qu'un modèle a besoin de faire déborde régulièrement
+de l'interpréteur Python — compiler (`gcc`, `as`, `ld`), appeler un service avec `curl`, cloner un dépôt,
+inspecter une archive. Sans cet outil, un modèle capable de la tâche échoue sur l'absence de moyen.
 
-Cas de référence mesuré le 2026-08-26, hors de ce projet : écrire un « Hello World » en assembleur,
-l'assembler, le déposer sur un service de fichiers et rendre le lien. Trois gestes, aucun faisable
-depuis `executer_python`. Les binaires nécessaires sont présents dans l'image et visibles sous le
-PATH confiné — vérifié : `bash`, `gcc`, `as`, `ld`, `make`, `curl`, `git`, `python3`.
-
-Le confinement est celui d'`executer_python`, au sens strict : même lanceur (`bac_a_sable`), même
-utilisateur non privilégié, mêmes bornes de mémoire, de taille de fichier, de processus et de
-descripteurs, même bac. Deux réglages diffèrent, et pour une raison mesurée plutôt que par
-prudence : le temps processeur (une compilation en consomme réellement) et le filet de sécurité en
-temps réel (un envoi réseau attend sans consommer de processeur).
-
-CE QUI N'EST PAS CONFINÉ est écrit dans `LIMITES_REELLES_TEXTE` et vaut ici mot pour mot : le
-réseau n'est pas coupé — la coupure a été mesurée impossible dans ce conteneur — et le système de
-fichiers reste lisible au-delà du bac. Une commande peut donc joindre l'extérieur. C'est ce qui
-rend l'outil utile, et c'est ce qui doit rester dit plutôt que découvert.
+La commande part dans l'atelier (conteneur séparé, utilisateur root de l'atelier) et sa sortie se lit en flux
+(`backend/commandes_fond`) : l'événement SSE `commande` la montre en direct. Passé `FOND_AUTO_S` sans fin, elle
+passe en fond toute seule ; son avis de fin rejoint la conversation au tour suivant. Le confinement est celui
+de l'atelier : réseau NON coupé, système de fichiers lisible au-delà du bac. `LIMITES_REELLES_TEXTE` le dit.
 """
 
 from __future__ import annotations
 
-import asyncio
+import functools
+import uuid
 from typing import Any
 
 from loguru import logger
 
-from backend.outils import indice_api
-from backend.outils.bac_a_sable import (
-    chemin_dans_atelier,
-    TIMEOUT_COMMANDE_SECONDES,
-    executer_commande_confinee,
-    preparer_bac,
-)
+from backend.commandes_fond.atelier import AtelierCommandeInjoignable, RefusCommande
+from backend.commandes_fond.lancement import lancer_et_suivre
+from backend.commandes_fond.modeles import Cible, ResultatCommande
+from backend.commandes_fond.rendu import formater
+from backend.outils import indice_api, mode_hybride
+from backend.outils.bac_a_sable import chemin_dans_atelier, emplacement_atelier, preparer_bac
 from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
-from backend.outils import mode_hybride
 from backend.outils.garde_fous import CommandeRefusee, verifier_commande
 
 NOM = "executer_commande"
-
-# Même borne locale que `executer_python` : `ResultatOutil.tronque()` s'applique en aval, celle-ci
-# évite seulement de construire un texte énorme avant d'y arriver. Une commande verbeuse — une
-# compilation bavarde, un `git clone` — dépasse vite quelques milliers de lignes.
-LONGUEUR_SORTIE_MAX = 4_000
+DELAI_DEFAUT_S = 120
+DELAI_MAX_S = 1800
 
 _SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -61,6 +45,17 @@ _SCHEMA: dict[str, Any] = {
                 "and files persist to your next messages. Chain with `&&` when a step must only run "
                 "if the previous one succeeded. Both stdout and stderr come back, with the exit code."
             ),
+        },
+        "timeout_s": {
+            "type": "integer",
+            "description": (
+                f"Seconds before the command is killed (default {DELAI_DEFAUT_S}, max {DELAI_MAX_S}). "
+                "Past 60 s without ending, the command moves to background by itself and keeps running."
+            ),
+        },
+        "en_fond": {
+            "type": "boolean",
+            "description": "true to start it in the background right away (a long build, a `sleep`, a download).",
         },
     },
     "required": ["commande"],
@@ -77,7 +72,8 @@ DESCRIPTION = DescriptionOutil(
         "directly: compile, call a service with curl, clone with git, inspect an archive. The "
         "working directory is this conversation's folder, and files produced there become files of "
         "the conversation. Returns stdout, stderr and the exit code — read the exit code before "
-        "claiming the command worked."
+        "claiming the command worked. A command still running after 60 s moves to background "
+        "(exit_code none) and its final result comes back at your next turn."
     ),
     parametres=_SCHEMA,
     # Noms que les modèles emploient spontanément pour cet argument. Comme ailleurs, ce sont des
@@ -86,40 +82,12 @@ DESCRIPTION = DescriptionOutil(
 )
 
 
-def _tronque(texte: str) -> str:
-    if len(texte) <= LONGUEUR_SORTIE_MAX:
-        return texte
-    return f"{texte[:LONGUEUR_SORTIE_MAX]}\n[sortie tronquée à {LONGUEUR_SORTIE_MAX} caractères]"
-
-
-def _formater(resultat: Any, fichiers: list[Any], commande: str = "") -> str:
-    """Compte rendu pour le modèle. Le code de retour vient EN PREMIER, à dessein.
-
-    Une commande qui échoue écrit souvent sur la sortie standard avant d'échouer : un modèle qui
-    lit d'abord une sortie plausible conclut au succès et l'annonce. Le code de retour en tête
-    supprime cette lecture — c'est le seul verdict qui ne dépend pas de l'interprétation du texte.
-    """
-    verdict = "succès" if resultat.code_retour == 0 else "ÉCHEC"
-    lignes = [f"Code de retour : {resultat.code_retour} ({verdict}, durée : {resultat.duree_s:.2f} s)"]
-    if resultat.tue_par_filet_securite:
-        lignes.append(
-            f"Processus tué : la commande a dépassé le délai maximal de {TIMEOUT_COMMANDE_SECONDES} s "
-            "dans l'atelier."
-        )
-    if resultat.sortie.strip():
-        lignes.append(f"Sortie standard :\n{_tronque(resultat.sortie)}")
-    if resultat.erreur.strip():
-        lignes.append(f"Sortie d'erreur :\n{_tronque(resultat.erreur)}")
-    if not resultat.sortie.strip() and not resultat.erreur.strip():
-        lignes.append("Aucune sortie. Une commande muette n'est pas une commande sans effet : "
-                      "vérifier le résultat avec une seconde commande si cela compte.")
-    if fichiers:
-        noms = ", ".join(f"{f.nom_affiche} (id {f.id})" for f in fichiers)
-        lignes.append(f"Fichier(s) produit(s), déposés dans la conversation : {noms}")
-    conseil = indice_api.indice(commande, f"{resultat.sortie}\n{resultat.erreur}")
-    if conseil is not None:
-        lignes.append(conseil)
-    return "\n\n".join(lignes)
+def _delai(arguments: dict[str, Any]) -> int:
+    try:
+        valeur = int(arguments.get("timeout_s", DELAI_DEFAUT_S))
+    except (TypeError, ValueError):
+        return DELAI_DEFAUT_S
+    return max(1, min(valeur, DELAI_MAX_S))
 
 
 def _controler(commande: str, contexte: ContexteExecution) -> None:
@@ -134,16 +102,24 @@ def _controler(commande: str, contexte: ContexteExecution) -> None:
         raise EchecOutil(refus)
 
 
+def _fichiers_produits(contexte: ContexteExecution, avant: frozenset[Any]) -> str:
+    """Balaie le bac après la fin de la commande et rend la ligne des fichiers produits (vide sinon)."""
+    if contexte.projet:
+        return ""
+    fichiers = balayer_et_enregistrer(contexte.conversation_id, contexte.racine_bac, avant)
+    if not fichiers:
+        return ""
+    noms = ", ".join(f"{f.nom_affiche} (id {f.id})" for f in fichiers)
+    return f"Produced file(s), filed in the conversation: {noms}"
+
+
+def _annonce_fond(commande_id: str) -> str:
+    return (f"exit_code: none (moved to background, id {commande_id})\n"
+            "The command keeps running. Its final result reaches you at the start of your next turn.")
+
+
 async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
-    """Exécute la commande dans le bac de `contexte`, balaie, rend un compte rendu au modèle.
-
-    Le sous-processus bloquant tourne sur un thread séparé : la boucle asyncio ne gèle pas pendant l'attente.
-
-    Un code de retour non nul lève `EchecOutil` avec le compte rendu COMPLET : le harnais a besoin
-    de savoir qu'un appel n'a pas abouti (`_AUCUN_OUTIL_ABOUTI`, anti-redite), et le modèle a
-    besoin de la sortie d'erreur pour corriger. Rendre un texte ordinaire ferait compter l'échec
-    comme un succès — exactement le défaut que `EchecOutil` a été créé pour supprimer.
-    """
+    """Lance la commande dans l'atelier et rend son compte rendu. Un code non nul lève `EchecOutil` (anti-redite)."""
     commande = str(arguments.get("commande", "")).strip()
     if not commande:
         raise EchecOutil(
@@ -152,19 +128,31 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
         )
     _controler(commande, contexte)
     preparer_bac(contexte.racine_bac)
+    racine, sous_dossier = emplacement_atelier(contexte.racine_bac)
     # En mode projet, pas de balayage : un `bun install` crée des milliers de fichiers, qui ne sont
     # pas des livrables de la conversation — le projet sur disque EST le livrable.
     avant = etat_bac(contexte.racine_bac) if contexte.projet is None else frozenset()
-    resultat = await asyncio.to_thread(executer_commande_confinee, commande, contexte.racine_bac)
-    fichiers = [] if contexte.projet else balayer_et_enregistrer(contexte.conversation_id, contexte.racine_bac, avant)
-    logger.info(
-        "executer_commande : code_retour={} durée={:.2f}s fichiers_produits={}",
-        resultat.code_retour, resultat.duree_s, len(fichiers),
-    )
-    compte_rendu = _formater(resultat, fichiers, commande)
+    try:
+        resultat = await lancer_et_suivre(
+            contexte.conversation_id, uuid.uuid4().hex[:10], Cible(racine, sous_dossier), commande,
+            _delai(arguments), functools.partial(_fichiers_produits, contexte, avant),
+            en_fond=arguments.get("en_fond") is True,
+        )
+    except (AtelierCommandeInjoignable, RefusCommande) as exc:
+        raise EchecOutil(str(exc)) from exc
+    if resultat.etat == "en_fond":
+        return _annonce_fond(resultat.commande_id)
+    return _compte_rendu(commande, resultat)
+
+
+def _compte_rendu(commande: str, resultat: ResultatCommande) -> str:
+    texte = formater(resultat)
+    conseil = indice_api.indice(commande, f"{resultat.sortie}\n{resultat.erreur}")
+    if conseil is not None:
+        texte = f"{texte}\n\n{conseil}"
     if resultat.code_retour != 0:
-        raise EchecOutil(compte_rendu)
-    return compte_rendu
+        raise EchecOutil(texte)
+    return texte
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=executer)

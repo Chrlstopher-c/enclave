@@ -37,6 +37,15 @@ _DECODEUR = json.JSONDecoder()
 Ecriture = Callable[[str, str], Awaitable[None]]
 
 
+# Le contenu d'un fichier n'est jamais diffusé pendant son écriture : l'outil rend un résultat vérifié à la fin.
+_CLES_CONTENU = frozenset({"contenu", "content", "fichiers", "files"})
+
+
+def _sans_contenu(parametres: dict[str, Any]) -> dict[str, Any]:
+    """Paramètres à montrer en direct, sans le texte des fichiers en cours d'écriture."""
+    return {cle: valeur for cle, valeur in parametres.items() if cle not in _CLES_CONTENU}
+
+
 def chemin_courant(brut: str) -> str | None:
     """Dernier `chemin` déjà écrit dans les arguments partiels : le fichier en cours."""
     texte = _texte_groupe(brut)
@@ -228,7 +237,7 @@ class SuiviActivite:
         if self.outil is not None:
             outil = {"nom": self.outil, "chemin": chemin_courant(self.brut), "caracteres": len(self.brut),
                      "fichiers_sauves": list(self.sauves),
-                     "parametres": parametres_internes(self.outil, parametres_partiels(self.brut))[1]}
+                     "parametres": _sans_contenu(parametres_internes(self.outil, parametres_partiels(self.brut))[1])}
         return {"phase": self.phase, "tokens": self.jetons, "tokens_par_seconde": self.debit(),
                 "outil": outil, "taches": self.taches, "contexte": self.contexte, "lecture": self.lecture,
                 "compaction": self._compaction_courante(), "debut": self.debut}

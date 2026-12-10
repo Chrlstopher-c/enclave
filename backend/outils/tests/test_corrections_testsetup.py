@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from backend.outils import fichiers_ecrire
 from backend.outils import indice_api, socle
 from backend.outils.fichiers_bac import _remplacer
 from backend.outils.fragment_approche import localiser_sans_accents
@@ -10,13 +11,13 @@ FICHIER = '# Catégories européennes simplifiées.\nCATÉGORIES = {0: "Bon"}\n'
 
 
 def test_un_fragment_sans_accents_est_retrouve_et_remplace() -> None:
-    nouveau, note = _remplacer(FICHIER, "# Categories europeennes simplifiees.", "# Catégories (EPA).")
+    nouveau, note = _remplacer(FICHIER, "# Categories europeennes simplifiees.", "# Catégories (EPA).", "f.py")
     assert nouveau.startswith("# Catégories (EPA).\nCATÉGORIES")
     assert "accents" in note
 
 
 def test_le_texte_exact_reste_prioritaire() -> None:
-    nouveau, note = _remplacer(FICHIER, '{0: "Bon"}', '{0: "Bien"}')
+    nouveau, note = _remplacer(FICHIER, '{0: "Bon"}', '{0: "Bien"}', "f.py")
     assert '{0: "Bien"}' in nouveau and note == ""
 
 
@@ -26,9 +27,9 @@ def test_un_repli_ambigu_est_refuse() -> None:
 
 def test_un_fragment_absent_echoue_toujours() -> None:
     try:
-        _remplacer(FICHIER, "rien de tel", "x")
+        _remplacer(FICHIER, "rien de tel", "x", "f.py")
     except Exception as exc:  # noqa: BLE001 — EchecOutil attendu
-        assert "n'apparaît pas" in str(exc)
+        assert "0 occurrences" in str(exc)
     else:
         raise AssertionError("aurait dû échouer")
 
@@ -45,7 +46,7 @@ def test_une_reponse_normale_ne_declenche_rien() -> None:
 
 def test_le_socle_dit_tester_tot_reflechir_court_et_lire_la_doc() -> None:
     texte = socle._AVEC_OUTILS
-    assert "TEST EARLY" in texte and "THINK SHORT" in texte and "documentation FIRST" in texte
+    assert "Never stack" in texte and "Think briefly" in texte and "`doc <package>`" in texte
 
 
 def test_contenu_objet_ecrit_en_json(tmp_path) -> None:
@@ -56,5 +57,5 @@ def test_contenu_objet_ecrit_en_json(tmp_path) -> None:
     from backend.outils.contrat import ContexteExecution
 
     contexte = ContexteExecution(conversation_id="c", racine_bac=tmp_path, projet="p")
-    asyncio.run(fichiers_bac._ecrire({"chemin": "package.json", "contenu": {"name": "x", "v": [1]}}, contexte))
+    asyncio.run(fichiers_ecrire._ecrire({"chemin": "package.json", "contenu": {"name": "x", "v": [1]}}, contexte))
     assert _json.loads((tmp_path / "package.json").read_text()) == {"name": "x", "v": [1]}

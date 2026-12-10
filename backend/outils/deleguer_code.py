@@ -69,18 +69,18 @@ async def _demander(corps: str) -> str:
     """Le texte rendu par Haiku via le relais de l'hôte (abonnement Claude Code)."""
     url, jeton = os.environ.get("RESUMEUR_URL", "").strip(), os.environ.get("RESUMEUR_JETON", "").strip()
     if not url or not jeton:
-        raise EchecOutil("Échec : relais Claude Code non configuré (RESUMEUR_URL / RESUMEUR_JETON). "
-                         "Écris le code toi-même.")
+        raise EchecOutil("Failed: the Claude Code relay is not configured (RESUMEUR_URL / RESUMEUR_JETON). "
+                         "Write the code yourself.")
     try:
         async with httpx.AsyncClient(timeout=DELAI_S) as client:
             reponse = await client.post(f"{url}/coder", json={"systeme": SYSTEME, "corps": corps},
                                         headers={"Authorization": f"Bearer {jeton}"})
     except httpx.HTTPError as exc:
         logger.warning("Relais Claude Code injoignable : {}", exc)
-        raise EchecOutil(f"Échec : relais Claude Code injoignable ({exc}). Écris le code toi-même.") from exc
+        raise EchecOutil(f"Failed: the Claude Code relay is unreachable ({exc}). Write the code yourself.") from exc
     if reponse.status_code != 200:
         logger.warning("Relais Claude Code en échec ({}) : {}", reponse.status_code, reponse.text[:300])
-        raise EchecOutil(f"Échec : Haiku n'a pas répondu ({reponse.status_code}). Écris le code toi-même.")
+        raise EchecOutil(f"Failed: Haiku did not answer ({reponse.status_code}). Write the code yourself.")
     return str(reponse.json().get("texte", ""))
 
 
@@ -92,7 +92,7 @@ def _spec(arguments: dict[str, Any]) -> Spec:
                 tests=[str(t) for t in tests] if isinstance(tests, list) else [str(tests)],
                 contraintes=str(args.get("contraintes", "") or "").strip())
     if not spec.langage or not spec.signature or not spec.comportement:
-        raise EchecOutil("Échec : `langage`, `signature` et `comportement` sont requis.")
+        raise EchecOutil("Failed: `language`, `signature` and `behavior` are required.")
     return spec
 
 
@@ -101,14 +101,14 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     bloque = code_aveugle.fuites(anonyme, _canaris(contexte))
     if bloque:
         logger.warning("Délégation bloquée avant envoi : {}", bloque)
-        raise EchecOutil("Refusé avant envoi : la spec contient " + ", ".join(bloque[:5])
-                         + ". Reformule-la en termes génériques (ni projet, ni chemin, ni URL, ni nom métier).")
+        raise EchecOutil("Refused before sending: the spec contains " + ", ".join(bloque[:5])
+                         + ". Rephrase it in generic terms (no project, path, URL or business name).")
     corps = _corps(anonyme)
     logger.info("Délégation à {} — charge envoyée :\n{}", MODELE, corps)
     debut = time.monotonic()
     bloc = _BLOC.search(await _demander(corps))
     if not bloc:
-        raise EchecOutil("Échec : Haiku n'a pas rendu de bloc de code. Écris le code toi-même.")
+        raise EchecOutil("Failed: Haiku returned no code block. Write the code yourself.")
     code = code_aveugle.rehydrater(bloc.group(1).rstrip(), table)
     duree = time.monotonic() - debut
     return (f"Code by {MODELE} ({duree:.1f} s), names restored. Not written anywhere: put it in the right file, "

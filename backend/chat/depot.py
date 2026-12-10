@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS chat_reglages (
     historique_max_messages INTEGER,
     maj_le                  TEXT NOT NULL,
     outils_actifs           TEXT,
-    projet                  TEXT
+    projet                  TEXT,
+    hybride                 INTEGER NOT NULL DEFAULT 0,
+    profil_id               TEXT
 );
 
 CREATE TABLE IF NOT EXISTS chat_meta_messages (
@@ -171,8 +173,10 @@ _INSERT_META_MESSAGE = "INSERT INTO chat_meta_messages (message_id, modele_id, i
 
 _SELECT_CONVERSATIONS = """
 SELECT c.id, c.titre, c.modele_id, c.cree_le, c.maj_le, c.archivee,
-       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS nb_messages
+       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS nb_messages,
+       r.projet, r.profil_id
 FROM conversations c
+LEFT JOIN chat_reglages r ON r.conversation_id = c.id
 """
 
 _COLONNES_MODIFIABLES: dict[str, str] = {"titre": "titre", "modele_id": "modele_id", "archivee": "archivee"}
@@ -187,6 +191,8 @@ class _LigneReglages(BaseModel):
     # Document JSON, ou NULL pour « tous les outils » — voir `_decoder_outils`.
     outils_actifs: str | None = None
     projet: str | None = None
+    hybride: int = 0
+    profil_id: str | None = None
 
 
 class _LigneFeuille(BaseModel):
@@ -326,10 +332,17 @@ def _supprimer_dossier_fichiers(conversation_id: str) -> None:
 
 
 def lire_reglages(conversation_id: str) -> ReglagesConversation:
-    """Réglages de la conversation, ou les valeurs par défaut si aucune ligne n'a été écrite."""
+    """Réglages EFFECTIFS : ceux de la conversation, avec le style, les outils et les réglages de son profil lié."""
+    from backend.chat import profils  # import local : `profils` dépend de `chat.modeles`, chargé par ce paquet
+
+    return profils.appliquer(_lire_reglages_stockes(conversation_id))
+
+
+def _lire_reglages_stockes(conversation_id: str) -> ReglagesConversation:
+    """Réglages écrits pour la conversation, ou les valeurs par défaut si aucune ligne n'a été écrite."""
     ligne = fetch_one(
         _LigneReglages,
-        "SELECT prompt_systeme, parametres, historique_max_messages, outils_actifs, projet"
+        "SELECT prompt_systeme, parametres, historique_max_messages, outils_actifs, projet, hybride, profil_id"
         " FROM chat_reglages WHERE conversation_id = ?",
         (conversation_id,),
     )
@@ -341,6 +354,8 @@ def lire_reglages(conversation_id: str) -> ReglagesConversation:
         historique_max_messages=ligne.historique_max_messages,
         outils_actifs=_decoder_outils(conversation_id, ligne.outils_actifs),
         projet=ligne.projet,
+        hybride=bool(ligne.hybride),
+        profil_id=ligne.profil_id,
     )
 
 
@@ -381,10 +396,11 @@ def ecrire_reglages(conversation_id: str, reglages: ReglagesConversation) -> Reg
     exiger_conversation(conversation_id)
     execute(
         "INSERT INTO chat_reglages (conversation_id, prompt_systeme, parametres,"
-        " historique_max_messages, outils_actifs, projet, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        " historique_max_messages, outils_actifs, projet, hybride, profil_id, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(conversation_id) DO UPDATE SET prompt_systeme = excluded.prompt_systeme,"
         " parametres = excluded.parametres, historique_max_messages = excluded.historique_max_messages,"
-        " outils_actifs = excluded.outils_actifs, projet = excluded.projet, maj_le = excluded.maj_le",
+        " outils_actifs = excluded.outils_actifs, projet = excluded.projet, hybride = excluded.hybride,"
+        " profil_id = excluded.profil_id, maj_le = excluded.maj_le",
         (
             conversation_id,
             reglages.prompt_systeme,
@@ -392,6 +408,8 @@ def ecrire_reglages(conversation_id: str, reglages: ReglagesConversation) -> Reg
             reglages.historique_max_messages,
             None if reglages.outils_actifs is None else json.dumps(reglages.outils_actifs),
             reglages.projet,
+            int(reglages.hybride),
+            reglages.profil_id,
             maintenant(),
         ),
     )

@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
 from backend.inference import MoteurChat, boucle_texte
@@ -79,7 +80,7 @@ class _SuperviseurQuiBoucle:
 
 def _jouer(monkeypatch: Any) -> _SuperviseurQuiBoucle:
     superviseur = _SuperviseurQuiBoucle()
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur)
+    brancher_superviseur(monkeypatch, superviseur)
 
     async def lire() -> None:
         async for _ in MoteurChat().generer(RequeteGeneration(
@@ -101,5 +102,5 @@ def test_le_tour_en_boucle_est_coupe_tot_et_le_moteur_arrete(monkeypatch: Any) -
 def test_le_modele_repart_avec_une_seule_copie_et_la_consigne(monkeypatch: Any) -> None:
     superviseur = _jouer(monkeypatch)
     *_, assistant, consigne = superviseur.appels[1]
-    assert str(consigne.content).startswith("HARNESS: your last message was cut")
+    assert str(consigne.content).startswith("[harness] Your last message was cut")
     assert str(assistant.content).count("Attendez") == 1

@@ -25,7 +25,7 @@ def test_executer_rend_la_sortie_standard(conversation: ResumeConversation, raci
     texte = asyncio.run(executer_python.executer({"code": "print('bonjour depuis le bac')"}, contexte))
 
     assert "bonjour depuis le bac" in texte
-    assert "Code de retour : 0" in texte
+    assert "exit_code: 0 (ok)" in texte
 
 
 def test_executer_signale_lechec_dun_code_qui_leve(conversation: ResumeConversation, racine_bac: Path) -> None:
@@ -33,7 +33,7 @@ def test_executer_signale_lechec_dun_code_qui_leve(conversation: ResumeConversat
 
     texte = asyncio.run(executer_python.executer({"code": "raise ValueError('boom')"}, contexte))
 
-    assert "Code de retour : 1" in texte
+    assert "exit_code: 1 (error)" in texte
     assert "ValueError" in texte
     assert "boom" in texte
 
@@ -43,7 +43,7 @@ def test_executer_refuse_labsence_de_code(conversation: ResumeConversation, raci
 
     texte = asyncio.run(executer_python.executer({}, contexte))
 
-    assert "Échec" in texte
+    assert "Failed" in texte
 
 
 def test_executer_lance_un_fichier_du_bac(conversation: ResumeConversation, racine_bac: Path) -> None:
@@ -58,7 +58,7 @@ def test_executer_lance_un_fichier_du_bac(conversation: ResumeConversation, raci
     texte = asyncio.run(executer_python.executer({"fichier": "app.py"}, contexte))
 
     assert "lancé depuis le fichier" in texte
-    assert "Code de retour : 0" in texte
+    assert "exit_code: 0 (ok)" in texte
 
 
 def test_executer_un_fichier_execute_le_garde_main(conversation: ResumeConversation, racine_bac: Path) -> None:
@@ -83,8 +83,8 @@ def test_executer_un_fichier_absent_oriente_vers_l_ecriture(
 
     texte = asyncio.run(executer_python.executer({"fichier": "absent.py"}, contexte))
 
-    assert "Échec" in texte
-    assert "ecrire_fichier" in texte
+    assert "Failed" in texte
+    assert "write_file" in texte
 
 
 def test_executer_refuse_un_fichier_hors_du_bac(conversation: ResumeConversation, racine_bac: Path) -> None:
@@ -92,7 +92,7 @@ def test_executer_refuse_un_fichier_hors_du_bac(conversation: ResumeConversation
 
     texte = asyncio.run(executer_python.executer({"fichier": "../../etc/passwd"}, contexte))
 
-    assert "Échec" in texte
+    assert "Failed" in texte
 
 
 def test_executer_enregistre_le_fichier_produit_dans_le_magasin(

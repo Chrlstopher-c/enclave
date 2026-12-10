@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,13 +40,24 @@ def lire_env(cle: str, defaut: str = "") -> str:
     return defaut
 
 
-def adresse_docker0() -> str:
-    try:
-        sortie = subprocess.run(["ip", "-4", "-o", "addr", "show", "docker0"], capture_output=True, text=True).stdout
-    except OSError as exc:
-        print(f"[resumeur] adresse de docker0 introuvable ({exc}) : écoute locale seulement", flush=True)
-        return "127.0.0.1"
-    return sortie.split()[3].split("/")[0] if sortie.split() else "127.0.0.1"
+def adresse_docker0(attente_s: int = 180) -> str:
+    """Adresse du pont Docker, attendue jusqu'à `attente_s` secondes.
+
+    Au démarrage de la tour, ce service utilisateur part avant que Docker ait créé `docker0` (constaté le
+    2026-11-13) : se rabattre alors sur 127.0.0.1 rendait le relais injoignable depuis les conteneurs jusqu'au
+    prochain redémarrage manuel. On attend donc le pont ; le repli local ne vient qu'au bout du délai.
+    """
+    for _ in range(attente_s):
+        try:
+            sortie = subprocess.run(["ip", "-4", "-o", "addr", "show", "docker0"], capture_output=True, text=True).stdout
+        except OSError as exc:
+            print(f"[resumeur] commande ip indisponible ({exc}) : écoute locale seulement", flush=True)
+            return "127.0.0.1"
+        if sortie.split():
+            return sortie.split()[3].split("/")[0]
+        time.sleep(1)
+    print("[resumeur] docker0 absent après l'attente : écoute locale seulement", flush=True)
+    return "127.0.0.1"
 
 
 def resumer(systeme: str, corps: str) -> str:

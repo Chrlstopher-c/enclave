@@ -49,7 +49,7 @@ def test_le_socle_exige_des_appels_complets() -> None:
     """Régression du 2026-08-16 : le modèle émettait des appels d'outil sans le moindre argument."""
     texte = construire(_OUTIL_FACTICE)
     assert "COMPLETE" in texte
-    assert "empty call" in texte
+    assert "every required argument" in texte
 
 
 def test_l_honnetete_est_posee_avec_et_sans_outil() -> None:
@@ -80,16 +80,15 @@ def test_la_recherche_web_est_presentee_comme_le_moyen_de_verifier() -> None:
 def test_le_socle_interdit_de_finir_sur_une_promesse() -> None:
     """Le symptôme mesuré : « voici la nouvelle version : » suivi de rien."""
     socle = construire(_OUTIL_FACTICE)
-    assert "Do not end on a promise" in socle
-    assert "announcing and doing" in socle
+    assert "announcing it does nothing" in socle
 
 
 def test_le_mode_projet_porte_les_normes_de_code() -> None:
     socle = construire(_OUTIL_FACTICE, projet="mon-app")
     assert "PROJECT MODE" in socle
-    assert "Code standards" in socle
+    assert "Standards:" in socle and "pnpm" in socle
     assert "under 500 lines" in socle and "under 35" in socle
-    assert "by DOMAIN, not by technical layer" in socle
+    assert "folders by domain" in socle
     assert "unit tests" in socle
     assert "suivre_taches" in socle
 

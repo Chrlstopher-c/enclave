@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from loguru import logger
 
 from backend.chat import annulation, compaction, depot, diffusion, effacement, port_inference
+from backend.chat.profils import outils_de_generation
 from backend.commandes.progression import ProgressionCompaction, activite_compaction, battements
 from backend.chat.annulation import GenerationActive
 from backend.chat.compaction import MessageAncre
@@ -273,6 +274,7 @@ class _ContexteConstruit:
     messages: list[MessageInference]
     outils_actifs: list[str] | None = None
     projet: str | None = None
+    hybride: bool = False
 
 
 def _preparation(
@@ -290,6 +292,7 @@ def _preparation(
     requete = RequeteGeneration(
         messages=contexte.messages, parametres=parametres, modele_id=modele_id,
         conversation_id=conversation_id, outils_actifs=contexte.outils_actifs, projet=contexte.projet,
+        hybride=contexte.hybride,
     )
     return PreparationGeneration(
         conversation_id=conversation_id,
@@ -349,7 +352,8 @@ def _construire_contexte(
         # ValidationError remontée en 500 depuis la couche HTTP.
         raise BrancheInvalide("Aucun contenu exploitable en amont de ce point.")
     return _ContexteConstruit(entete=entete, ancres=ancres, messages=messages,
-                              outils_actifs=reglages.outils_actifs, projet=reglages.projet)
+                              outils_actifs=outils_de_generation(reglages), projet=reglages.projet,
+                              hybride=reglages.hybride)
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:
@@ -368,8 +372,8 @@ def _socle_outils(reglages: ReglagesConversation) -> str:
     try:
         from backend.outils import prompt_systeme
 
-        return prompt_systeme(reglages.prompt_systeme, _modele_charge() or "", reglages.outils_actifs,
-                              reglages.projet)
+        return prompt_systeme(reglages.prompt_systeme, _modele_charge() or "", outils_de_generation(reglages),
+                              reglages.projet, reglages.hybride)
     except Exception as exc:  # noqa: BLE001 — le socle est un plus, jamais une condition
         logger.warning("Socle d'outils indisponible ({}) : prompt de conversation seul.", exc)
         return reglages.prompt_systeme

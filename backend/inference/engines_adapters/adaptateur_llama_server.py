@@ -277,6 +277,7 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
         budget = None if options.sans_reflexion else options.budget_reflexion
         charge.update(sobriete_reflexion.champs_llama_server(budget, await self._biais(options)))
         plafond = options.max_tokens or (self._etat.contexte if self._etat else 0)
+        _journaliser_requete(charge)
         appels = _Accumulateur()
         raison: str | None = None
         try:
@@ -486,3 +487,17 @@ def _arguments_lus(brut: str) -> Any:
 
 
 __all__ = ["AdaptateurLlamaServer"]
+
+
+DOSSIER_CAPTURE = Path("/tmp/echohub-requetes")
+
+
+def _journaliser_requete(charge: dict[str, Any]) -> None:
+    """Banc : copie chaque requête au moteur quand le dossier de capture existe (créé à la main)."""
+    if not DOSSIER_CAPTURE.is_dir():
+        return
+    try:
+        nom = DOSSIER_CAPTURE / f"{time.time_ns()}.json"
+        nom.write_text(json.dumps(charge, ensure_ascii=False))
+    except OSError:
+        logger.exception("Capture de requête impossible")

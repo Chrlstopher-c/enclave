@@ -27,7 +27,7 @@ def _executer(arguments: dict, contexte: ContexteExecution) -> str:
 def test_ecrit_tous_les_fichiers(contexte: ContexteExecution) -> None:
     fichiers = [{"chemin": "app/main.py", "contenu": "print(1)\n"}, {"path": "README.md", "content": "# x\n"}]
     sortie = _executer({"fichiers": fichiers}, contexte)
-    assert sortie.startswith("2 fichier(s) écrit(s)")
+    assert sortie.startswith("wrote ")
     assert (contexte.racine_bac / "app/main.py").read_text() == "print(1)\n"
     assert (contexte.racine_bac / "README.md").read_text() == "# x\n"
 
@@ -63,12 +63,12 @@ def test_lecture_d_une_plage_de_lignes(contexte: ContexteExecution) -> None:
     _executer({"fichiers": [{"chemin": "long.py", "contenu": "".join(f"ligne {i}\n" for i in range(1, 51))}]},
               contexte)
     extrait = asyncio.run(OUTIL_LIRE.executer({"chemin": "long.py", "ligne_debut": 10, "ligne_fin": 12}, contexte))
-    assert extrait == "[lignes 10-12 sur 50]\nligne 10\nligne 11\nligne 12\n"
+    assert extrait == "[lines 10-12 of 50]\nligne 10\nligne 11\nligne 12\n"
 
 
 def test_lire_apres_la_fin_du_fichier_est_un_echec_explicite(contexte: ContexteExecution) -> None:
     _executer({"fichiers": [{"chemin": "court.py", "contenu": "a\nb\n"}]}, contexte)
-    with pytest.raises(EchecOutil, match="n'a que 2 lignes"):
+    with pytest.raises(EchecOutil, match="has 2 lines"):
         asyncio.run(OUTIL_LIRE.executer({"chemin": "court.py", "ligne_debut": 3}, contexte))
 
 

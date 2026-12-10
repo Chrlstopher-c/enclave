@@ -28,7 +28,7 @@ def est_tmp(chemin: str) -> bool:
 def _chemin(chemin: str) -> str:
     normal = posixpath.normpath(chemin.strip())
     if not est_tmp(normal):
-        raise EchecOutil(f"Failed: « {chemin} » is not under /tmp.")
+        raise EchecOutil(f"Failed: `{chemin}` is not under /tmp.")
     return normal
 
 
@@ -51,7 +51,7 @@ async def lire_tmp(chemin: str, contexte: ContexteExecution) -> str:
     try:
         return base64.b64decode(sortie.strip()).decode("utf-8")
     except (ValueError, UnicodeDecodeError) as exc:
-        raise EchecOutil(f"Failed: « {chemin} » is not readable as text ({exc}).") from exc
+        raise EchecOutil(f"Failed: `{chemin}` is not readable as text ({exc}).") from exc
 
 
 async def ecrire_tmp(chemin: str, texte: str, contexte: ContexteExecution) -> int:

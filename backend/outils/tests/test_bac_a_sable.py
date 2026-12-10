@@ -101,7 +101,7 @@ def test_atelier_injoignable_rend_un_message_actionnable(
 def test_limites_reelles_texte_dit_la_verite_de_l_atelier() -> None:
     """Le texte montré au modèle doit annoncer le vrai atelier : root, persistance, installation."""
     texte = bac_a_sable.LIMITES_REELLES_TEXTE
-    assert "ATELIER" in texte
+    assert "WORKSHOP" in texte
     assert "ROOT" in texte
-    assert "PERSISTENT" in texte
-    assert "isolé de la machine" in texte
+    assert "PERSIST" in texte
+    assert "isolated from the user's machine" in texte

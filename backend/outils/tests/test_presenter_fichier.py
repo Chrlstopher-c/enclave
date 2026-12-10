@@ -59,7 +59,7 @@ def test_presenter_rend_une_reference_json_du_fichier(conversation: ResumeConver
 def test_presenter_refuse_un_identifiant_inconnu(conversation: ResumeConversation, racine_bac: Path) -> None:
     contexte = ContexteExecution(conversation_id=conversation.id, racine_bac=racine_bac)
 
-    assert "Échec" in _refus({"fichier_id": "inexistant"}, contexte)
+    assert "Failed" in _refus({"fichier_id": "inexistant"}, contexte)
 
 
 def test_presenter_refuse_labsence_didentifiant(conversation: ResumeConversation, racine_bac: Path) -> None:
@@ -83,6 +83,6 @@ def test_presenter_refuse_un_fichier_dune_autre_conversation(
 
     # L'identifiant redonné n'est pas une fuite : c'est celui que l'appelant a lui-même fourni.
     # Ce qui doit rester absent, c'est le CONTENU du fichier d'autrui — son nom, son type MIME.
-    assert "Échec" in texte
+    assert "Failed" in texte
     assert "rapport.html" not in texte
     assert "text/html" not in texte

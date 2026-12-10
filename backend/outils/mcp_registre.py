@@ -60,7 +60,7 @@ def _client(nom: str) -> ClientMCP:
     definition = configuration().get(nom)
     if definition is None:
         connus = ", ".join(configuration()) or "aucun"
-        raise EchecOutil(f"Serveur MCP inconnu : « {nom} ». Serveurs déclarés : {connus}.")
+        raise EchecOutil(f"Failed: unknown MCP server `{nom}`. Declared servers: {connus}.")
     signature = (json.dumps(definition, sort_keys=True), id(asyncio.get_running_loop()))
     if nom not in _CLIENTS or _SIGNATURE.get(nom) != signature:
         if definition.get("url"):
@@ -69,7 +69,7 @@ def _client(nom: str) -> ClientMCP:
             transport = TransportStdio([str(definition["command"]), *map(str, definition.get("args", []))],
                                        definition.get("env"))
         else:
-            raise EchecOutil(f"Serveur MCP « {nom} » sans `url` ni `command` dans ~agent/{MCP}.")
+            raise EchecOutil(f"Failed: MCP server `{nom}` has neither `url` nor `command` in ~agent/{MCP}.")
         _CLIENTS[nom], _SIGNATURE[nom] = ClientMCP(nom, transport), signature
     return _CLIENTS[nom]
 
@@ -108,7 +108,7 @@ DESCRIPTION_OUTILS = DescriptionOutil(
     nom="mcp_outils",
     description=(
         "Lists what an MCP server offers (the servers are listed in `~agent/AWARENESS.md`, section "
-        "« Serveurs MCP »). Without `outil`: every tool with one line each. With `outil`: that tool's "
+        "MCP servers). Without `outil`: every tool with one line each. With `outil`: that tool's "
         "full argument schema — fetch it before the first `mcp_appeler` of a tool."
     ),
     parametres={"type": "object", "properties": {
@@ -141,15 +141,15 @@ async def _lister(arguments: dict[str, Any], contexte: ContexteExecution) -> str
     try:
         outils = await _client(nom).outils()
     except ErreurMCP as exc:
-        raise EchecOutil(f"Échec : serveur MCP « {nom} » : {exc}") from exc
+        raise EchecOutil(f"Failed: MCP server `{nom}`: {exc}") from exc
     _CONNUS[nom] = [o["name"] for o in outils]
     if voulu:
         trouve = [o for o in outils if o["name"] == voulu]
         if not trouve:
             noms = ", ".join(o["name"] for o in outils)
-            raise EchecOutil(f"« {voulu} » n'existe pas sur « {nom} ». Outils : {noms}.")
+            raise EchecOutil(f"Failed: `{voulu}` does not exist on `{nom}`. Tools: {noms}.")
         return _decrire(trouve[0], detail=True)
-    return f"{len(outils)} outil(s) sur « {nom} » :\n" + "\n".join(_decrire(o, detail=False) for o in outils)
+    return f"{len(outils)} tool(s) on `{nom}`:\n" + "\n".join(_decrire(o, detail=False) for o in outils)
 
 
 async def _appeler(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
@@ -160,18 +160,18 @@ async def _appeler(arguments: dict[str, Any], contexte: ContexteExecution) -> st
         try:
             parametres = json.loads(parametres)
         except json.JSONDecodeError as exc:
-            raise EchecOutil(f"Échec : `arguments` n'est pas un objet JSON ({exc}).") from exc
+            raise EchecOutil(f"Failed: `arguments` is not a JSON object ({exc}).") from exc
     if not nom or not outil or not isinstance(parametres, dict):
-        raise EchecOutil('Échec : `mcp_appeler` attend {"serveur": …, "outil": …, "arguments": {…}}.')
+        raise EchecOutil('Failed: `mcp_call_tool` expects {"server": ..., "tool": ..., "arguments": {...}}.')
     parametres, note = vers_atelier(parametres)
     try:
         texte, en_erreur = await _client(nom).appeler(outil, parametres)
     except ErreurMCP as exc:
-        raise EchecOutil(f"Échec : {nom}.{outil} : {exc}") from exc
+        raise EchecOutil(f"Failed: {nom}.{outil}: {exc}") from exc
     if len(texte) > SORTIE_MAX:
-        texte = f"{texte[:SORTIE_MAX]}\n[… sortie tronquée à {SORTIE_MAX} caractères sur {len(texte)}]"
+        texte = f"{texte[:SORTIE_MAX]}\n[… output truncated at {SORTIE_MAX} characters of {len(texte)}]"
     if en_erreur:
-        raise EchecOutil(f"Échec : {nom}.{outil} : {texte}{await _schema_si_arguments(nom, outil, texte)}")
+        raise EchecOutil(f"Failed: {nom}.{outil}: {texte}{await _schema_si_arguments(nom, outil, texte)}")
     return "\n\n".join(filter(None, [note, _note_image(outil), texte or "(aucune sortie)"]))
 
 

@@ -31,14 +31,17 @@ _TABLE: dict[str, tuple[str, dict[str, str]]] = {
     "lister_fichiers": ("list_files", {"motif": "glob"}),
     "chercher_dans_fichiers": ("search_files", {"texte": "pattern", "motif": "glob"}),
     "executer_python": ("run_python", {"fichier": "path"}),
-    "executer_commande": ("run_command", {"commande": "command"}),
+    "executer_commande": ("run_command", {"commande": "command", "en_fond": "background"}),
     "confier_a_haiku": ("delegate_to_haiku", {"tache": "task"}),
     "deleguer_code": ("delegate_code", {"langage": "language", "comportement": "behavior",
                                         "contraintes": "constraints"}),
     "serveur_fond": ("background_process", {"nom": "name", "commande": "command", "lignes": "lines"}),
-    "presenter_fichier": ("present_file", {"fichier_id": "file_id"}),
+    # `show_file` et non `present_file` : sur « présente-toi », le modèle appelait l'outil avec un identifiant inventé
+    # (constaté le 2026-11-13 sur Ornith IQ3_M). L'ancien nom reste accepté en entrée (réflexes plus bas).
+    "presenter_fichier": ("show_file", {"fichier_id": "file_id"}),
     "mcp_outils": ("mcp_list_tools", {"serveur": "server", "outil": "tool"}),
     "mcp_appeler": ("mcp_call_tool", {"serveur": "server", "outil": "tool"}),
+    "chercher_outil": ("tool_search", {"requete": "query"}),
     "creer_artefact": ("create_artifact", {"titre": "title", "contenu": "content", "langage": "language",
                                            "artefact_id": "artifact_id"}),
 }
@@ -59,7 +62,7 @@ _REFLEXES: dict[str, str] = {
     "search_code": "chercher_dans_fichiers",
     "python": "executer_python", "execute_python": "executer_python",
     "todowrite": "suivre_taches", "update_plan": "suivre_taches", "todo": "suivre_taches",
-    "fetch": "recuperer_page", "webfetch": "recuperer_page",
+    "fetch": "recuperer_page", "webfetch": "recuperer_page", "present_file": "presenter_fichier",
     "websearch": "recherche_web", "search_web": "recherche_web",
 }
 
@@ -188,7 +191,9 @@ def _publier_appel(appel: Any) -> Any:
         try:
             arguments = json.dumps(_renommer(json.loads(arguments), args), ensure_ascii=False)
         except ValueError:
-            pass
+            # 2026-11-25 : un appel coupé (« { ») resté à l'historique faisait refuser TOUTE la requête suivante par
+            # llama-server (500, JSON illisible) et la conversation restait bloquée. Son échec est déjà au contexte.
+            arguments = "{}"
     else:
         arguments = _renommer(arguments, args)
     return {**appel, "function": {**fonction, "name": public, "arguments": arguments}}
@@ -214,9 +219,15 @@ def publier_messages(messages: list[Any]) -> list[Any]:
     return publies
 
 
+def publier_arguments(nom_interne_outil: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Clés d'arguments d'un appel interne ramenées à leurs noms publics (pour les messages au modèle)."""
+    args = _TABLE.get(nom_interne_outil, ("", {}))[1]
+    return {args.get(cle, cle): valeur for cle, valeur in arguments.items()}
+
+
 def noms_publics(internes: list[str]) -> list[str]:
     return [PUBLIC.get(nom, nom) for nom in internes]
 
 
-__all__ = ["PUBLIC", "interne", "nom_interne", "noms_publics", "parametres_internes", "publier_messages",
-           "publier_outils", "publier_texte"]
+__all__ = ["PUBLIC", "interne", "nom_interne", "noms_publics", "parametres_internes", "publier_arguments",
+           "publier_messages", "publier_outils", "publier_texte"]

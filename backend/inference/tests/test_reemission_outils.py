@@ -24,6 +24,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
 from backend.inference import MoteurChat
@@ -33,13 +34,17 @@ from backend.outils.contrat import ContexteExecution, DescriptionOutil, Outil
 
 CONVERSATION_ATTENDUE = "conversation-boucle-42"
 
-@pytest.fixture(autouse=True)
-def _harnais_d_origine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ces cas décrivent la conduite d'origine (6 tours puis couperet, sans relance) : ils la figent,
-    le défaut étant passé à FORGE (prolongations illimitées, relance des tours muets)."""
-    from backend.inference import harnais
+TOURS_OUTILS_MAX = 6
+RETRAIT_A = 5  # occurrence identique à laquelle l'anti-boucle retire les outils
 
-    monkeypatch.setattr(harnais, "DEFAUT", harnais.ECHOHUB)
+
+@pytest.fixture(autouse=True)
+def _borne_courte(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ces cas comptent les tours : la borne de garde-fou est ramenée à six pour les rendre lisibles."""
+    from backend.inference import boucle
+    from backend.inference.harnais import Harnais
+
+    monkeypatch.setattr(boucle, "DEFAUT", Harnais(nom="test", tours_absolus_max=TOURS_OUTILS_MAX))
 
 
 
@@ -150,7 +155,7 @@ def test_un_appel_demande_au_second_tour_est_execute(monkeypatch: Any) -> None:
     )
     monkeypatch.setitem(registre._OUTILS, outil_factice.nom, outil_factice)
     superviseur_factice = SuperviseurInsistantFactice()
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur_factice)
+    brancher_superviseur(monkeypatch, superviseur_factice)
 
     _consommer(_requete_test())
 
@@ -211,7 +216,7 @@ def test_le_resultat_repart_avec_le_role_tool_et_sans_prefixe(monkeypatch: Any) 
     )
     monkeypatch.setitem(registre._OUTILS, outil_factice.nom, outil_factice)
     espion = SuperviseurEspionFactice()
-    monkeypatch.setattr(domaine_inference, "superviseur", espion)
+    brancher_superviseur(monkeypatch, espion)
 
     _consommer(_requete_test())
 
@@ -275,12 +280,12 @@ def test_la_borne_atteinte_produit_quand_meme_une_reponse(monkeypatch: Any) -> N
     )
     monkeypatch.setitem(registre._OUTILS, outil_factice.nom, outil_factice)
     superviseur_factice = SuperviseurEntetantFactice()
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur_factice)
+    brancher_superviseur(monkeypatch, superviseur_factice)
 
     _consommer(_requete_test())
 
-    assert len(executions) == domaine_inference.TOURS_OUTILS_MAX, "la borne limite bien les exécutions"
-    assert superviseur_factice.tours == domaine_inference.TOURS_OUTILS_MAX + 1, (
+    assert len(executions) == RETRAIT_A, "l'anti-boucle retire les outils à la 5e occurrence identique"
+    assert superviseur_factice.tours == RETRAIT_A + 1, (
         "un tour de clôture suit la borne, pour qu'une réponse existe malgré tout"
     )
     assert superviseur_factice.outils_recus[-1] is False, (
@@ -321,15 +326,15 @@ def test_les_outils_restent_declares_a_chaque_tour(monkeypatch: Any) -> None:
     )
     monkeypatch.setitem(registre._OUTILS, outil_factice.nom, outil_factice)
     superviseur_factice = SuperviseurBoucleFactice()
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur_factice)
+    brancher_superviseur(monkeypatch, superviseur_factice)
 
     _consommer(_requete_test())
 
-    tours_avec_outils = superviseur_factice.outils_recus[: domaine_inference.TOURS_OUTILS_MAX]
+    tours_avec_outils = superviseur_factice.outils_recus[:RETRAIT_A]
     assert all(tours_avec_outils), "un modèle qui enchaîne deux outils doit les voir aux deux tours"
     assert superviseur_factice.outils_recus[-1] is False, (
         "seul le tour de CLÔTURE se fait sans outil : c'est ce qui garantit une réponse"
     )
     # La borne remplace L10-b : un modèle qui redemande l'outil dès qu'on le lui montre boucle
     # jusqu'à `TOURS_OUTILS_MAX`, puis la clôture rend la main. Il ne boucle pas indéfiniment.
-    assert len(executions) == domaine_inference.TOURS_OUTILS_MAX
+    assert len(executions) == RETRAIT_A

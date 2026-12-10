@@ -54,16 +54,14 @@ DOSSIER_RESERVE = ".echohub"
 TIMEOUT_PYTHON_SECONDES = 600
 
 LIMITES_REELLES_TEXTE = (
-    "Le code et les commandes s'exécutent dans un ATELIER : un conteneur de développement séparé, "
-    "toujours actif, isolé de la machine de l'utilisateur par la frontière du conteneur — comme un "
-    "environnement Docker de dev. Dans cet atelier tu es ROOT, tu as un vrai terminal, le réseau, un "
-    "PATH complet et les outils de dev (git, gcc, make, python3, node…). Tu peux INSTALLER des "
-    "paquets avec « apt-get install » ou « pip install » : ils restent disponibles pour la suite. "
-    "Les fichiers et les paquets installés PERSISTENT d'un message à l'autre. Chaque conversation a "
-    "son dossier de travail, où atterrissent les fichiers produits — ils deviennent des fichiers de "
-    "la conversation. Reste dans ce dossier : ceux des autres conversations et des projets te sont "
-    "interdits, et le harnais refuse les commandes destructrices hors de ton dossier ou tournées vers "
-    "l'extérieur (git push, publication, ssh). Pour le reste, agis comme sur ta propre machine de dev."
+    "Code and commands run in a WORKSHOP: a separate development container, always up, isolated from the "
+    "user's machine by the container boundary, like a Docker dev environment. In this workshop you are ROOT, "
+    "with a real terminal, the network, a full PATH and the dev tools (git, gcc, make, python3, node...). You "
+    "can INSTALL packages with `apt-get install` or `pip install`: they stay available afterwards. Files and "
+    "installed packages PERSIST from one message to the next. Each conversation has its own working folder, "
+    "where the files you produce land: they become the conversation's files. Stay in that folder: the other "
+    "conversations' folders and the projects are closed to you, and the harness refuses destructive commands "
+    "outside your folder or aimed outward (git push, publishing, ssh). Otherwise, act as on your own dev machine."
 )
 
 
@@ -176,19 +174,19 @@ def resoudre_dans_bac(racine_bac: Path, chemin_demande: str) -> Path:
       pas vu.
     """
     if not chemin_demande.strip():
-        raise CheminHorsBac("Aucun chemin fourni.")
+        raise CheminHorsBac("Failed: no path given.")
     if est_maison(chemin_demande):
         return _resoudre_maison(chemin_demande)
     demande = _relatif_au_bac(racine_bac, Path(chemin_demande))
     if demande.is_absolute():
-        raise CheminHorsBac(f"« {chemin_demande} » is outside your folder: use a path relative to it, "
+        raise CheminHorsBac(f"Refused: `{chemin_demande}` is outside your folder: use a path relative to it, "
                            "or /tmp/… for scratch files.")
     if DOSSIER_RESERVE in demande.parts:
-        raise CheminHorsBac(f"« {DOSSIER_RESERVE} » est réservé aux instantanés du harnais : chemin refusé.")
+        raise CheminHorsBac(f"Refused: `{DOSSIER_RESERVE}` holds the harness snapshots; this path is closed.")
     racine = racine_bac.resolve()
     cible = (racine / demande).resolve()
     if cible != racine and racine not in cible.parents:
-        raise CheminHorsBac(f"Chemin hors du bac : « {chemin_demande} ».")
+        raise CheminHorsBac(f"Refused: `{chemin_demande}` is outside your folder.")
     return cible
 
 
@@ -202,11 +200,11 @@ def _resoudre_maison(chemin_demande: str) -> Path:
     """Même confinement que le bac, appliqué à la maison de l'agent."""
     relatif = Path(chemin_demande.strip()[len(PREFIXE_MAISON):] if chemin_demande.strip() != "~agent" else "")
     if relatif.is_absolute():
-        raise CheminHorsBac(f"Chemin absolu refusé : « {chemin_demande} ».")
+        raise CheminHorsBac(f"Refused: absolute path `{chemin_demande}`. Use a path relative to ~agent/.")
     racine = racine_maison()
     cible = (racine / relatif).resolve()
     if cible != racine and racine not in cible.parents:
-        raise CheminHorsBac(f"Chemin hors de ~agent/ : « {chemin_demande} ».")
+        raise CheminHorsBac(f"Refused: `{chemin_demande}` is outside ~agent/.")
     return cible
 
 
@@ -216,7 +214,7 @@ def verifier_ecriture(cible: Path) -> None:
     if cible != racine and racine not in cible.parents:
         return
     if not ecriture_permise(cible.relative_to(racine)):
-        raise CheminHorsBac("Écriture refusée dans ~agent/ : seuls ~agent/memoire/, ~agent/skills/ et "
+        raise CheminHorsBac("Refused: writing to ~agent/ is limited to ~agent/memoire/, ~agent/skills/ and "
                             "~agent/notes/ sont modifiables.")
 
 

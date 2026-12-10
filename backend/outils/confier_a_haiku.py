@@ -37,7 +37,7 @@ DESCRIPTION = DescriptionOutil(
         "itself before. So the task must be self-contained and GENERIC: describe what to build, the files and "
         "their role, the interfaces, the tests — no project/client/business names, no absolute paths, no URLs "
         "(a task that contains them is refused). It remembers its previous jobs in this conversation, so a "
-        "follow-up can be short: « tests fail: <output>, fix it ». Then YOU run the tests and check."
+        "follow-up can be short: \"tests fail: <output>, fix it\". Then YOU run the tests and check."
     ),
     parametres={"type": "object", "properties": {
         "tache": {"type": "string", "description": "The coding job, precise, complete and generic."},
@@ -78,23 +78,23 @@ def _garder(tache: str, fichiers: dict[str, str], contexte: ContexteExecution) -
         trouve += [f"{t} (dans {chemin})" for t in code_aveugle.fuites_texte(f"{chemin}\n{contenu}", canaris)]
     if trouve:
         logger.warning("Travail pour Haiku bloqué avant envoi : {}", trouve)
-        raise EchecOutil("Refusé avant envoi : " + ", ".join(trouve[:5]) + ". Haiku ne doit rien savoir du projet : "
-                         "reformule en termes génériques (ou retire ce terme du fichier concerné).")
+        raise EchecOutil("Refused before sending: " + ", ".join(trouve[:5]) + ". Haiku must know nothing about the project: "
+                         "rephrase in generic terms (or remove that term from the file concerned).")
 
 
 async def _poster(charge: dict[str, Any]) -> dict[str, Any]:
     url, jeton = os.environ.get("RESUMEUR_URL", "").strip(), os.environ.get("RESUMEUR_JETON", "").strip()
     if not url or not jeton:
-        raise EchecOutil("Échec : relais Claude Code non configuré. Écris le code toi-même.")
+        raise EchecOutil("Failed: the Claude Code relay is not configured. Write the code yourself.")
     try:
         async with httpx.AsyncClient(timeout=DELAI_S) as client:
             reponse = await client.post(f"{url}/agent", json=charge, headers={"Authorization": f"Bearer {jeton}"})
     except httpx.HTTPError as exc:
         logger.warning("Relais Claude Code injoignable : {}", exc)
-        raise EchecOutil(f"Échec : relais Claude Code injoignable ({exc}). Écris le code toi-même.") from exc
+        raise EchecOutil(f"Failed: the Claude Code relay is unreachable ({exc}). Write the code yourself.") from exc
     if reponse.status_code != 200:
         logger.warning("Haiku agent en échec ({}) : {}", reponse.status_code, reponse.text[:300])
-        raise EchecOutil(f"Échec : Haiku n'a pas abouti ({reponse.status_code}) : {reponse.text[:300]}")
+        raise EchecOutil(f"Failed: Haiku did not complete ({reponse.status_code}): {reponse.text[:300]}")
     return dict(reponse.json())
 
 
@@ -114,10 +114,10 @@ def _poser(fichiers: dict[str, Any], contexte: ContexteExecution) -> list[str]:
 
 async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
     if not contexte.projet:
-        raise EchecOutil("Échec : le mode hybride travaille en mode projet ; cette conversation n'en a pas.")
+        raise EchecOutil("Failed: hybrid mode works in project mode; this conversation is not one.")
     tache = _nettoyer(str(DESCRIPTION.normaliser(arguments).get("tache", "")).strip(), contexte)
     if not tache:
-        raise EchecOutil("Échec : `tache` est requis — décris le travail de code à confier.")
+        raise EchecOutil("Failed: `task` is required — describe the code work to hand over.")
     fichiers = _etat_produits(contexte)
     _garder(tache, fichiers, contexte)
     session = _SESSIONS.get(contexte.conversation_id)
@@ -127,7 +127,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     if reponse.get("session"):
         _SESSIONS[contexte.conversation_id] = str(reponse["session"])
     if reponse.get("erreur"):
-        raise EchecOutil(f"Échec côté Haiku : {str(reponse.get('texte', ''))[:500]}")
+        raise EchecOutil(f"Failed on Haiku's side: {str(reponse.get('texte', ''))[:500]}")
     poses = _poser(dict(reponse.get("fichiers") or {}), contexte)
     secondes = (reponse.get("duree_ms") or 0) / 1000
     return (f"Haiku done in {secondes:.0f} s. Files written into the project: {', '.join(poses) or 'none'}.\n\n"

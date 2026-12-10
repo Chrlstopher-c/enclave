@@ -61,7 +61,7 @@ def test_index_et_bloc_de_socle(maison: Path) -> None:
     bloc = bloc_socle()
     assert "prefs — Chris veut du Bun (~agent/memoire/prefs.md)" in bloc
     assert "deployer — Déployer" in bloc and "STANDING INSTRUCTIONS" in bloc
-    assert "NEVER read it whole" in bloc
+    assert "FILE tools only" in bloc
 
 
 def test_plan_markdown_et_python() -> None:

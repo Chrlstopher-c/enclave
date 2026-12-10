@@ -56,7 +56,7 @@ def test_outil_envoie_anonyme_et_restaure(monkeypatch: pytest.MonkeyPatch, tmp_p
 
 def test_outil_refuse_une_fuite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(deleguer_code, "_canaris", lambda contexte: ["stocklab"])
-    with pytest.raises(EchecOutil, match="Refusé avant envoi"):
+    with pytest.raises(EchecOutil, match="Refused before sending"):
         asyncio.run(deleguer_code.executer(
             {"langage": "python", "signature": "def f(a: int) -> int", "comportement": "pour stocklab"},
             _contexte(tmp_path)))

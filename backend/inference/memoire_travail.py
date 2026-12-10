@@ -11,8 +11,6 @@ Deux remèdes :
   de tour — prose, puis résultat d'outil en rôle `tool` (le canal que le modèle a appris, qu'il
   n'imite pas dans sa prose), etc. Les résultats les plus récents restent entiers dans un budget ;
   au-delà, une ligne précise dit QUEL appel a été fait, sans inviter à le refaire ;
-- `redite` + `avis_redite` : un appel dont la sortie est déjà, mot pour mot, dans le contexte n'est
-  pas resservi en entier ; le modèle est renvoyé à ce qu'il a déjà, et averti s'il insiste.
 """
 
 from __future__ import annotations
@@ -26,19 +24,6 @@ from backend.inference.hygiene_historique import pour_le_modele
 # Caractères de sorties d'outils PASSÉES gardées entières (≈ 12 k tokens). Au-delà, les plus
 # anciennes sont résumées en une ligne. Le tour en cours n'est pas concerné : `compaction_boucle`.
 BUDGET_SORTIES = 48_000
-# En dessous, une sortie (« Écrit … », « ok ») ne vaut pas un renvoi : elle est rendue telle quelle.
-LONGUEUR_REDITE_MIN = 120
-# Redites D'AFFILÉE (sans résultat neuf entre elles) à partir desquelles l'avis devient une consigne d'arrêt.
-REDITES_INSISTANTES = 3
-# Redites d'affilée à partir desquelles le harnais retire les outils et fait conclure (photo de Chris, 2026-11-10 :
-# quinze relectures identiques d'une plage au-delà de la fin du fichier, sans fin possible en FORGE).
-REDITES_ARRET = 5
-
-CONSIGNE_BOUCLE = (
-    "You kept making calls that returned nothing new. Tools are off for this turn. Answer the user "
-    "now: what you did, what you found, and what exactly blocks you."
-)
-
 _BLOC = re.compile(
     r"<outil>\s*<entree>(?P<entree>.*?)</entree>\s*(?P<ouvrante><sortie[^>]*>)(?P<sortie>.*?)</sortie>\s*</outil>"
     r"|<consigne>(?:id:[^\n]*\n)?(?P<consigne>.*?)</consigne>",
@@ -153,35 +138,4 @@ def budgeter(segments: list[Segment], budget: int = BUDGET_SORTIES) -> list[Segm
     return list(reversed(rendus))
 
 
-def redite(texte: str, contexte: list[object]) -> bool:
-    """La sortie est-elle déjà, mot pour mot, dans un résultat d'outil encore présent au contexte ?
-
-    Comparer la sortie elle-même, et non l'appel, est ce qui rend le renvoi VRAI : un fichier modifié
-    entre-temps rend un autre texte et repasse en entier, un résultat retiré du contexte aussi.
-    """
-    if len(texte) < LONGUEUR_REDITE_MIN:
-        return False
-    for message in contexte:
-        contenu = getattr(message, "content", None)
-        if getattr(message, "role", None) == "tool" and isinstance(contenu, str) and texte in contenu:
-            return True
-    return False
-
-
-def tourne_en_rond(redites: int) -> bool:
-    """Assez de redites pour retirer les outils : la boucle ne produira plus rien."""
-    return redites >= REDITES_ARRET
-
-
-def avis_redite(annonce: str, redites: int) -> str:
-    """Ce qui remplace une sortie déjà présente au contexte ; ferme à partir de la 3ᵉ redite."""
-    avis = (f"Same output as the result of {annonce} already in your context above: nothing changed "
-            "since. Not repeated here. Use that result; do not call this again.")
-    if redites >= REDITES_INSISTANTES:
-        avis += (f" You have now made {redites} calls that returned nothing new. Stop reading: act on "
-                 "what you already have (write, edit, run) or answer the user.")
-    return avis
-
-
-__all__ = ["BUDGET_SORTIES", "CONSIGNE_BOUCLE", "Segment", "avis_redite", "budgeter", "deplier", "redite",
-           "tourne_en_rond"]
+__all__ = ["BUDGET_SORTIES", "Segment", "budgeter", "deplier"]

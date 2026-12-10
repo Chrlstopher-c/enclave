@@ -102,3 +102,19 @@ def atelier_local(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(bac_a_sable, "_executer_commande_atelier", _commande)
     monkeypatch.setattr(bac_a_sable, "_executer_python_atelier", _python)
+
+
+@pytest.fixture(autouse=True)
+def atelier_fond_coupe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Coupe le client HTTP des commandes de fond : aucun test du domaine `outils` ne parle à un atelier réel.
+
+    Les commandes de fond (`backend.commandes_fond.atelier`) passent toutes par `_post`. Sans ce stub, un test
+    qui lance `executer_commande` tenterait le réseau du conteneur atelier. Le stub répond « injoignable », ce
+    qui est le chemin de repli documenté, et les tests qui veulent un comportement précis le redéfinissent.
+    """
+    from backend.commandes_fond import atelier as atelier_fond
+
+    def _pas_d_atelier(chemin: str, charge: dict[str, object]) -> dict[str, object]:
+        raise atelier_fond.AtelierCommandeInjoignable("atelier de test non joignable (stub du domaine outils)")
+
+    monkeypatch.setattr(atelier_fond, "_post", _pas_d_atelier)

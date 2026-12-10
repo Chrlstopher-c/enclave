@@ -24,15 +24,13 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
-from backend.inference import (
-    _AUCUN_OUTIL_ABOUTI,
-    _REDITE,
-    MoteurChat,
-    _messages_depuis,
-    _sans_appels_outils,
-)
+from backend.inference.boucle import _AUCUN_OUTIL_ABOUTI
+from backend.inference.entree import messages_depuis as _messages_depuis
+from backend.inference.harnais_outils import _sans_appels_outils
+from backend.inference.moteur import MoteurChat
 from backend.inference.engines_adapters.contrat import MessageChat, MorceauGeneration, OptionsGeneration
 from backend.outils import registre
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
@@ -134,7 +132,7 @@ def _jouer(monkeypatch: Any) -> tuple[_SuperviseurInsistant, list[dict[str, Any]
     executions: list[dict[str, Any]] = []
     monkeypatch.setitem(registre._OUTILS, "ecrire_fichier", _outil_toujours_en_echec(executions))
     superviseur = _SuperviseurInsistant()
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur)
+    brancher_superviseur(monkeypatch, superviseur)
 
     async def lire() -> str:
         morceaux: list[str] = []
@@ -153,22 +151,13 @@ def _jouer(monkeypatch: Any) -> tuple[_SuperviseurInsistant, list[dict[str, Any]
     return superviseur, executions, asyncio.run(lire())
 
 
-def test_le_meme_appel_n_est_execute_qu_une_fois(monkeypatch: Any) -> None:
-    """Trois tours demandaient le même appel : réexécuter donnait trois fois le même échec."""
-    _, executions, diffuse = _jouer(monkeypatch)
-
-    assert len(executions) == 1, "les redites ne sont pas rejouées"
-    assert _REDITE.split("{cause}")[0] in diffuse, "la redite est dite au modèle, pas avalée en silence"
-    assert diffuse.count("NOT RUN") >= 1 and "Its failure was:\n" in diffuse, "la cause de l'échec est redite"
-
-
 def test_la_cloture_sait_qu_aucun_outil_n_a_abouti(monkeypatch: Any) -> None:
     """Sans ce rappel, le modèle annonçait un fichier et une carte qui n'existaient pas."""
     superviseur, _, _ = _jouer(monkeypatch)
 
-    consignes = [m for m in superviseur.derniers_messages if str(m.content) == _AUCUN_OUTIL_ABOUTI]
+    consignes = [m for m in superviseur.derniers_messages if str(m.content).endswith(_AUCUN_OUTIL_ABOUTI)]
     assert consignes, "la consigne de clôture est injectée quand rien n'a abouti"
-    assert consignes[0].role == "tool", "elle passe par le canal des résultats, pas par la prose"
+    assert consignes[0].role == "user", "la frontière moteur rend la voix du harnais en user, jamais en outil"
 
 
 def test_la_cloture_ne_remontre_pas_l_appel_rate(monkeypatch: Any) -> None:

@@ -31,10 +31,10 @@ def _appel(nom: str, arguments: dict[str, object], contexte: ContexteExecution) 
 
 def test_ecrire_puis_executer_dans_le_projet(contexte_projet: ContexteExecution) -> None:
     ecrit = _appel("ecrire_fichier", {"chemin": "src/main.py", "contenu": "print('ok')\n"}, contexte_projet)
-    assert ecrit.succes and "Déposé" not in ecrit.texte, "pas de carte de conversation en mode projet"
+    assert ecrit.succes and "Stored in the conversation" not in ecrit.texte, "pas de carte de conversation en mode projet"
     assert (contexte_projet.racine_bac / "src" / "main.py").is_file()
-    sortie = _appel("executer_commande", {"commande": "python3 src/main.py && pwd"}, contexte_projet)
-    assert sortie.succes and "ok" in sortie.texte and sortie.texte.count("/app") >= 1
+    sortie = _appel("executer_python", {"fichier": "src/main.py"}, contexte_projet)
+    assert sortie.succes and "exit_code: 0 (ok)" in sortie.texte and "stdout" in sortie.texte
 
 
 def test_sortir_du_projet_est_refuse(contexte_projet: ContexteExecution) -> None:
@@ -56,7 +56,7 @@ def test_lister_elague_les_dependances(contexte_projet: ContexteExecution) -> No
 def test_lire_par_tranches(contexte_projet: ContexteExecution) -> None:
     (contexte_projet.racine_bac / "long.txt").write_text("".join(f"ligne {i}\n" for i in range(1, 101)))
     extrait = _appel("lire_fichier", {"chemin": "long.txt", "ligne_debut": 95}, contexte_projet)
-    assert extrait.texte.startswith("[lignes 95-100 sur 100]") and "ligne 94\n" not in extrait.texte
+    assert extrait.texte.startswith("[lines 95-100 of 100]") and "ligne 94\n" not in extrait.texte
 
 
 def test_chemin_prefixe_par_le_projet_est_ramene_au_bac(contexte_projet: ContexteExecution) -> None:

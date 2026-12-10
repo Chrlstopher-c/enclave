@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
 from backend.inference import MoteurChat
@@ -56,7 +57,7 @@ def _outil_lire() -> Outil:
 def test_annonce_relancee_par_pre_remplissage(monkeypatch: Any) -> None:
     superviseur = _SuperviseurPreRemplissable()
     monkeypatch.setattr(registre, "_OUTILS", {"lire_fichier": _outil_lire()})
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur)
+    brancher_superviseur(monkeypatch, superviseur)
 
     async def lire() -> str:
         textes: list[str] = []

@@ -46,6 +46,8 @@ services:
       # Distincts de la v1 (37820/37821) : les deux versions peuvent tourner en même temps sur
       # le même hôte sans se disputer un port (mesuré : bind KO côté v2, servi par la v1).
       - "${ECHOHUB_PORT_WEB:-37920}:80"          # interface web (nginx)
+      # Apps lancées par l'agent dans l'atelier, relayées par nginx avec la même règle d'accès (voir ECHOHUB_APPS_AGENT).
+      - "37930-37934:37930-37934"
       # Liée à 127.0.0.1 : ce port court-circuite nginx, donc l'authentification HTTP posée
       # devant l'interface. Sans cette liaison, toute machine du réseau local pilotait l'API
       # sans le moindre identifiant (vérifié : /models/registre répondait en clair). Le tunnel ne la
@@ -91,6 +93,11 @@ services:
       # Chemin d'une machine Linux : sous Windows, Docker Desktop créera un dossier vide et le
       # dépôt s'affichera sans variante — sans effet sur les modèles du volume nommé.
       - "${FORGE_MODELS_DIR:-/mnt/models/agent-forge}:/data/models/agent-forge--bancs:ro"
+      # Qwen 3.8 35B-A3B abliterated (retenu au banc du 2026-11-25), gardé sur le SSD : /mnt/models est plein.
+      # Défaut = dossier vide sous ce dépôt ; le vrai chemin est dans le .env.
+      - "${QWEN38_ABLITERATED_DIR:-./modeles-supplementaires/vide}:/data/models/IsValorum--Qwen3.8-35B-A3B-Distill-APEX-Abliterated-GGUF:ro"
+      # CyberTiel 35B-A3B (Ornith 1.5 débridé, calibré cybersécurité), sur le disque des projets : /home est plein.
+      - "${CYBERTIEL_DIR:-./modeles-supplementaires/vide}:/data/models/peculiar-ragdoll--Cyber-Tiel-Coder-35B-A3B-GGUF:ro"
 
       # --- Développement : code monté depuis l'hôte -------------------------------------
       # Actif : le harnais évolue au rythme des sessions d'usage, et reconstruire l'image coûte
@@ -109,6 +116,10 @@ services:
       # le cache du navigateur. Monté en lecture seule, `sed -i` échoue et le conteneur redémarre
       # en boucle. Le fichier touché est un artefact de build, régénéré à chaque `bun run build`.
       - ./frontend/dist:/app/frontend/dist
+      # L'entrypoint de l'hôte prime sur celui de l'image : une retouche (authentification, démarrage) s'applique
+      # à la recréation du conteneur, sans reconstruire l'image CUDA.
+      - ./docker/entrypoint.sh:/entrypoint.sh:ro
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
 
       # Binaire llama-server, compilé pour l'architecture de cette carte (sm_86). Monté depuis
       # l'hôte plutôt que copié dans l'image pour une raison de fait : celui de
@@ -139,6 +150,8 @@ services:
       # le mot de passe n'existe qu'à l'écran, seul son empreinte crypt salée passe par ici.
       ECHOHUB_AUTH_USER: ${ECHOHUB_AUTH_USER:-}
       ECHOHUB_AUTH_HASH: ${ECHOHUB_AUTH_HASH:-}
+      ECHOHUB_AUTH_RESEAUX_LIBRES: ${ECHOHUB_AUTH_RESEAUX_LIBRES:-}
+      ECHOHUB_AUTH_EXCLUS: ${ECHOHUB_AUTH_EXCLUS:-}
       # Nom de service Docker, résolu par le DNS interne du réseau de la pile. Le domaine
       # `recherche` lit cette variable via backend/core/config.py — rien n'est codé en dur.
       # Adresses INTERNES au réseau compose : jamais lues depuis SEARXNG_URL / ATELIER_URL du .env, qui
@@ -153,6 +166,10 @@ services:
       ATELIER_JETON: ${ATELIER_JETON:-}
       ATELIER_WORKSPACE: /data/ateliers
       ECHOHUB_PROJETS_RACINE: /projets
+      # « port_tour:port_atelier » : l'app que l'agent lance sur le port atelier s'ouvre sur ce port de la tour.
+      ECHOHUB_APPS_AGENT: ${ECHOHUB_APPS_AGENT:-37930:3000 37931:5173 37932:8000 37933:4173 37934:5000}
+      # Adresse de la tour sur le réseau local, donnée à l'agent pour qu'il annonce l'URL de son app (vide = « <tour> »).
+      ECHOHUB_ADRESSE_LAN: ${ECHOHUB_ADRESSE_LAN:-}
       # Matériel confié à l'atelier, décrit à l'agent dans son bloc <env> (docker/wifi) ; vide = rien.
       ECHOHUB_ATELIER_MATERIEL: ${ECHOHUB_ATELIER_MATERIEL:-}
       ECHOHUB_AGENT_DIR: /data/agent

@@ -57,6 +57,7 @@ _DOMAINES = (
     "backend.inference.api",
     "backend.chat.routes",
     "backend.commandes.routes",
+    "backend.commandes_fond.routes",
     "backend.retours.routes",
     "backend.fichiers.routes",
     "backend.outils.api",

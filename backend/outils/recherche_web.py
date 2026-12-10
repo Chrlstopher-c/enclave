@@ -11,12 +11,14 @@ réponse plausible et fausse.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
+import httpx
 from loguru import logger
 
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, Outil
-from backend.recherche import CategorieRecherche, ParametresRecherche, rechercher
+from backend.recherche import CategorieRecherche, ParametresRecherche, construire_client, rechercher
 
 NOM = "recherche_web"
 
@@ -77,7 +79,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     del contexte
     requete = str(arguments.get("requete", "")).strip()
     if not requete:
-        return "SEARCH NOT RUN — no keywords given. Call again with `requete`, e.g. \"httpx AsyncClient timeout\"."
+        return "SEARCH NOT RUN — no keywords given. Call again with `query`, e.g. \"httpx AsyncClient timeout\"."
 
     demande = arguments.get("nombre_resultats")
     nombre = demande if isinstance(demande, int) and 1 <= demande <= RESULTATS_MAX else RESULTATS_MAX
@@ -97,13 +99,41 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
 
 def _rendre(requete: str, resultats: list[Any]) -> str:
     if not resultats:
-        return (f"SEARCH EMPTY — no result for « {requete} ». The engine works; these keywords matched nothing. "
+        return (f'SEARCH EMPTY — no result for "{requete}". The engine works; these keywords matched nothing. '
                 "Do not repeat them: use FEWER and more distinctive words (package name + one key term, in "
                 "English), or a different angle. Never invent a source.")
 
     lignes = [_formater(r.titre, r.url, r.extrait, i) for i, r in enumerate(resultats, start=1)]
-    entete = f"{len(lignes)} résultat(s) pour « {requete} » :"
+    entete = f'{len(lignes)} result(s) for "{requete}":'
     return "\n\n".join([entete, *lignes])
+
+
+# Sonde de disponibilité : un appel HTTP court au service, gardé en cache. Déclarer la recherche alors que
+# SearXNG est éteint promettrait une capacité absente : le registre ne la déclare que si la sonde répond.
+DUREE_CACHE_SONDE_S = 300.0
+DELAI_SONDE_S = 1.5
+_cache_sonde: tuple[float, bool] | None = None
+_horloge = time.monotonic
+
+
+def _sonder_maintenant() -> bool:
+    """Le service de recherche répond-il sur son URL ? Ne lève jamais : une erreur veut dire « non joignable »."""
+    try:
+        url = construire_client().url_base
+        reponse = httpx.get(f"{url}/", timeout=DELAI_SONDE_S, follow_redirects=False)
+    except Exception as exc:  # noqa: BLE001 — la sonde répond oui ou non, jamais par une exception
+        logger.warning("Sonde de recherche en échec : {}", exc)
+        return False
+    return reponse.status_code < 400
+
+
+def recherche_joignable() -> bool:
+    """Résultat de la sonde, gardé cinq minutes : le registre le consulte à chaque tour."""
+    global _cache_sonde
+    maintenant = _horloge()
+    if _cache_sonde is None or maintenant - _cache_sonde[0] > DUREE_CACHE_SONDE_S:
+        _cache_sonde = (maintenant, _sonder_maintenant())
+    return _cache_sonde[1]
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=executer)

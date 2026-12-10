@@ -136,6 +136,9 @@ def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
         "--port", str(port()),
         "--ctx-size", str(plan.contexte),
         "--batch-size", str(plan.batch),
+        # Micro-paquet aligné sur le paquet : mesuré le 2026-11-25 (Qwen 3.8 35B-A3B, 16 groupes d'experts en RAM),
+        # -ub 512 par défaut → 19 s avant le premier jeton sur 14K de prompt, -ub 2048 → 10 s, même débit.
+        "--ubatch-size", str(plan.batch),
         "--n-gpu-layers", str(plan.couches_gpu),
         "--jinja",
         "--no-webui",

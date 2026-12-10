@@ -16,7 +16,7 @@ from typing import Any
 from loguru import logger
 
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
-from backend.outils.fichiers_bac import DESCRIPTION_ECRIRE, OUTIL_ECRIRE
+from backend.outils.fichiers_ecrire import DESCRIPTION_ECRIRE, ecrire_arguments
 
 # Au-delà, l'appel lui-même devient trop long à émettre d'un bloc : mieux vaut deux appels.
 FICHIERS_PAR_APPEL_MAX = 20
@@ -73,33 +73,35 @@ def _entrees(arguments: dict[str, Any]) -> list[dict[str, Any]]:
             brut = json.loads(brut)
         except json.JSONDecodeError as exc:
             raise EchecOutil(
-                "Échec : `fichiers` ne contient aucune ligne d'en-tête `=== FILE: <chemin> ===`. Écrire chaque "
-                f"fichier précédé de sa ligne d'en-tête, contenu brut ensuite ({exc}).") from exc
+                "Failed: `files` has no header line `=== FILE: <path> ===`. Write each file preceded by its "
+                f"header line, raw content after it ({exc}).") from exc
     if not isinstance(brut, list) or not brut:
         raise EchecOutil(
-            "Échec : `ecrire_fichiers` attend `fichiers` : chaque fichier précédé d'une ligne "
-            "`=== FILE: <chemin> ===`, puis son contenu brut."
+            "Failed: `write_files` expects `files`: each file preceded by a line "
+            "`=== FILE: <path> ===`, then its raw content."
         )
     if len(brut) > FICHIERS_PAR_APPEL_MAX:
-        raise EchecOutil(f"Échec : {len(brut)} fichiers demandés, {FICHIERS_PAR_APPEL_MAX} au plus par appel. "
-                         "Répartir sur deux appels.")
+        raise EchecOutil(f"Failed: {len(brut)} files requested, {FICHIERS_PAR_APPEL_MAX} at most per call. "
+                         "Split them over two calls.")
     return [DESCRIPTION_ECRIRE.normaliser(e) if isinstance(e, dict) else {} for e in brut]
 
 
 async def _executer(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
-    ecrits: list[str] = []
+    blocs: list[str] = []
+    modifies: list[str] = []
     echecs: list[str] = []
     for rang, entree in enumerate(_entrees(arguments), start=1):
+        nom = str(entree.get("chemin") or f"entry {rang}").strip()
         try:
-            ecrits.append(await OUTIL_ECRIRE.executer(entree, contexte))
+            blocs.append(await ecrire_arguments(entree, contexte))
+            modifies.append(nom)
         except EchecOutil as exc:
-            nom = str(entree.get("chemin") or f"entrée {rang}")
-            echecs.append(f"- {nom} : {exc}")
+            echecs.append(f"- {nom}: {exc}")
     if echecs:
-        logger.warning("ecrire_fichiers : {} écrit(s), {} refusé(s).", len(ecrits), len(echecs))
-        faits = "\n".join(ecrits) or "aucun"
-        raise EchecOutil(f"Écrits :\n{faits}\nRefusés (à renvoyer corrigés) :\n" + "\n".join(echecs))
-    return f"{len(ecrits)} fichier(s) écrit(s) :\n" + "\n".join(ecrits)
+        logger.warning("write_files : {} written, {} refused.", len(modifies), len(echecs))
+        faits = "\n".join(blocs) or "none"
+        raise EchecOutil(f"Written:\n{faits}\nRefused (send them again corrected):\n" + "\n".join(echecs))
+    return "\n".join(blocs) + f"\nfiles_modified: {json.dumps(modifies, ensure_ascii=False)}"
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=_executer)

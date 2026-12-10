@@ -3,8 +3,8 @@
 Une consigne au socle ne suffisait pas (« Tetris test hybride aveugle », 2026-11-11) : le 35B suivait la méthode
 « écris le fichier, teste-le » et écrivait lui-même page et style, à ~21 tokens/s, sans jamais appeler Haiku.
 La règle est donc tenue par le harnais : en mode hybride, une écriture de fichier par l'agent local au-delà d'un
-petit correctif est refusée et renvoyée vers `confier_a_haiku`. Coupé par `MODE_HYBRIDE=0`, ou si le relais
-Claude Code n'est pas configuré.
+petit correctif est refusée et renvoyée vers `confier_a_haiku`. Actif seulement si la conversation l'a choisi
+(bouton « Haiku » de l'en-tête, coupé par défaut), et coupé par `MODE_HYBRIDE=0` ou sans relais Claude Code.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def disponible() -> bool:
 
 def refuse(contexte: ContexteExecution, taille: int) -> str | None:
     """Le message de refus si cette écriture revient à Haiku, sinon `None`."""
-    if contexte.projet and taille > CORRECTIF_MAX and disponible():
+    if contexte.projet and contexte.hybride and taille > CORRECTIF_MAX and disponible():
         return REFUS.format(n=CORRECTIF_MAX)
     return None
 

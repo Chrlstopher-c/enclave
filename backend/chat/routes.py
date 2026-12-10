@@ -26,7 +26,7 @@ import json
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from backend.chat import annulation, depot, diffusion, flux_sse, generation
+from backend.chat import annulation, depot, diffusion, flux_sse, generation, profils
 from backend.chat.compaction_manuelle import compacter_maintenant
 from backend.chat.modeles import (
     ActivationBranche,
@@ -41,6 +41,7 @@ from backend.chat.modeles import (
     InfoCompaction,
     MajConversation,
     MajReglages,
+    ModeHybride,
     MessageChat,
     ReglagesConversation,
     ResumeConversation,
@@ -51,6 +52,7 @@ from backend.chat.modeles import (
 from backend.core import EchoHubError
 from backend.projets import LiaisonProjet, chemin_projet
 from backend.chat.routes_effacements import routeur as _routeur_effacements
+from backend.chat.routes_profils import routeur as _routeur_profils
 
 PREFIXE = "/chat"
 
@@ -84,8 +86,14 @@ async def lister_conversations(archivees: bool = Query(default=False)) -> list[R
 @routeur.post("/conversations", response_model=ResumeConversation, status_code=status.HTTP_201_CREATED)
 @_traduire_erreurs
 async def creer_conversation(corps: CreationConversation) -> ResumeConversation:
-    """Crée une conversation et ses réglages initiaux."""
-    return depot.creer_conversation(corps.titre, corps.modele_id, corps.reglages)
+    """Crée une conversation et ses réglages initiaux, pris dans le profil choisi s'il y en a un."""
+    # Un profil disparu (dernier choix mémorisé par le navigateur) n'empêche pas de créer : la conversation part nue.
+    profil = None if corps.profil_id is None else profils.lire(corps.profil_id)
+    cree = depot.creer_conversation(corps.titre, corps.modele_id, corps.reglages)
+    if profil is not None:
+        # La création n'écrit que prompt et paramètres : les réglages complets du profil sont posés ensuite.
+        depot.ecrire_reglages(cree.id, profils.lier(corps.reglages, profil))
+    return cree
 
 
 @routeur.get("/conversations/{conversation_id}", response_model=ConversationDetaillee)
@@ -136,7 +144,9 @@ async def lire_reglages(conversation_id: str) -> ReglagesConversation:
 async def modifier_reglages(conversation_id: str, corps: MajReglages) -> ReglagesConversation:
     """Fusionne un patch partiel avec les réglages existants. Fournir tous les champs équivaut à un remplacement."""
     actuels = depot.lire_reglages(conversation_id)
-    return depot.ecrire_reglages(conversation_id, fusionner_reglages(actuels, corps))
+    # Modifier les réglages à la main détache la conversation de son profil, en gardant ses valeurs.
+    fusionnes = fusionner_reglages(actuels, corps).model_copy(update={"profil_id": None})
+    return depot.ecrire_reglages(conversation_id, fusionnes)
 
 
 @routeur.get("/outils", response_model=list[OutilDisponible])
@@ -196,7 +206,7 @@ async def modifier_outils(conversation_id: str, corps: SelectionOutils) -> Selec
     """
     actuels = depot.lire_reglages(conversation_id)
     ecrits = depot.ecrire_reglages(
-        conversation_id, actuels.model_copy(update={"outils_actifs": corps.outils_actifs}))
+        conversation_id, actuels.model_copy(update={"outils_actifs": corps.outils_actifs, "profil_id": None}))
     return SelectionOutils(outils_actifs=ecrits.outils_actifs)
 
 
@@ -239,6 +249,24 @@ async def modifier_projet(conversation_id: str, corps: LiaisonProjet) -> Liaison
     ecrits = depot.ecrire_reglages(conversation_id, actuels.model_copy(update={"projet": projet}))
     logger.info("Conversation {} : projet {}", conversation_id, ecrits.projet or "retiré")
     return LiaisonProjet(projet=ecrits.projet)
+
+
+@routeur.get("/conversations/{conversation_id}/hybride")
+@_traduire_erreurs
+async def lire_hybride(conversation_id: str) -> ModeHybride:
+    """Mode hybride de la conversation (le modèle local pilote, Haiku écrit le code)."""
+    depot.exiger_conversation(conversation_id)
+    return ModeHybride(hybride=depot.lire_reglages(conversation_id).hybride)
+
+
+@routeur.patch("/conversations/{conversation_id}/hybride")
+@_traduire_erreurs
+async def modifier_hybride(conversation_id: str, corps: ModeHybride) -> ModeHybride:
+    """Active ou coupe le mode hybride ; pris en compte dès le tour suivant."""
+    actuels = depot.lire_reglages(conversation_id)
+    ecrits = depot.ecrire_reglages(conversation_id, actuels.model_copy(update={"hybride": corps.hybride}))
+    logger.info("Conversation {} : mode hybride {}", conversation_id, "actif" if ecrits.hybride else "coupé")
+    return ModeHybride(hybride=ecrits.hybride)
 
 
 @routeur.get("/conversations/{conversation_id}/messages", response_model=list[MessageChat])
@@ -390,3 +418,4 @@ async def mesurer_contexte(conversation_id: str) -> dict[str, object]:
     return detail
 
 routeur.include_router(_routeur_effacements)
+routeur.include_router(_routeur_profils)

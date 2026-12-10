@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
 from backend.inference import MoteurChat
@@ -92,7 +93,7 @@ def test_loutil_recoit_lidentifiant_de_la_conversation_attendue(monkeypatch: Any
     # Enregistrement direct dans le registre RÉEL : c'est lui qui doit relayer le contexte reçu
     # de `MoteurChat`, exactement comme il le ferait pour un outil de production.
     monkeypatch.setitem(registre._OUTILS, outil_factice.nom, outil_factice)
-    monkeypatch.setattr(domaine_inference, "superviseur", SuperviseurFactice())
+    brancher_superviseur(monkeypatch, SuperviseurFactice())
 
     _consommer(_requete_test())
 

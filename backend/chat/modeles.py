@@ -97,6 +97,20 @@ class ReglagesConversation(BaseModel):
     # Projet confié à la conversation (dossier de la racine des projets) : le modèle y travaille
     # au lieu de son bac. `None` = conversation ordinaire.
     projet: str | None = None
+    # Mode hybride (projet seulement) : le modèle local pilote, Claude Haiku écrit le code. Coupé par défaut :
+    # tant qu'il est actif, le modèle local ne peut plus écrire lui-même au-delà d'un petit correctif.
+    hybride: bool = False
+    # Profil lié (`backend/chat/profils.py`) : style, outils et réglages du modèle suivent ce profil. `None` = réglages
+    # propres à la conversation.
+    profil_id: str | None = None
+
+
+class ModeHybride(BaseModel):
+    """Corps et réponse de la route du mode hybride d'une conversation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hybride: bool
 
 
 class InfoCompaction(BaseModel):
@@ -165,6 +179,8 @@ class ResumeConversation(BaseModel):
     maj_le: datetime
     archivee: bool = False
     nb_messages: int = Field(default=0, ge=0)
+    projet: str | None = None
+    profil_id: str | None = None
 
 
 class EtatBranche(BaseModel):
@@ -216,6 +232,8 @@ class CreationConversation(BaseModel):
     titre: str = Field(default="Nouvelle conversation", min_length=1, max_length=200)
     modele_id: str | None = None
     reglages: ReglagesConversation = Field(default_factory=ReglagesConversation)
+    # Profil choisi à la création : ses valeurs remplacent celles de `reglages`.
+    profil_id: str | None = None
 
 
 class MajConversation(BaseModel):

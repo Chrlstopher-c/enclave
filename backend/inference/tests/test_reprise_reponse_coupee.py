@@ -23,13 +23,11 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
-from backend.inference import (
-    AVERTISSEMENT_FENETRE_PLEINE,
-    CONTINUATIONS_MAX,
-    MoteurChat,
-)
+from backend.inference.moteur import MoteurChat
+from backend.inference.reprise import AVERTISSEMENT_FENETRE_PLEINE, CONTINUATIONS_MAX
 from backend.inference.engines_adapters.contrat import (
     MessageChat,
     MorceauGeneration,
@@ -76,7 +74,7 @@ class _SuperviseurCoupe:
 
 def _jouer(monkeypatch: Any, superviseur: _SuperviseurCoupe, max_tokens: int | None = None) -> str:
     monkeypatch.setattr(registre, "_OUTILS", {})
-    monkeypatch.setattr(domaine_inference, "superviseur", superviseur)
+    brancher_superviseur(monkeypatch, superviseur)
 
     async def lire() -> str:
         morceaux: list[str] = []

@@ -2,12 +2,12 @@
 
 Demandé par Chris le 2026-10-02 : « quand il dit qu'il va faire des choses, il doit vraiment les
 faire ». Une annonce en prose ne se vérifie pas ; une liste, si. Le modèle écrit son plan, passe une
-tâche `en_cours`, la marque `fait` une fois vérifiée — et le harnais refuse de clore le tour tant
+tâche `in_progress`, la marque `done` une fois vérifiée — et le harnais refuse de clore le tour tant
 qu'une tâche reste ouverte (`taches_ouvertes`, lu par `inference`).
 
-La liste est remplacée EN ENTIER à chaque appel (même contrat que l'outil équivalent de Claude Code) :
-aucun état partiel à réconcilier, le modèle renvoie toujours la vérité complète.
+La liste est remplacée EN ENTIER à chaque appel : aucun état partiel à réconcilier.
 Gardée en mémoire par conversation : elle sert pendant la génération, un redémarrage peut l'oublier.
+Valeurs d'état en anglais (`todo|in_progress|done|blocked|abandoned`) : elles repartent au modèle.
 """
 
 from __future__ import annotations
@@ -26,26 +26,25 @@ TACHES_MAX = 30
 
 # `str, Enum` plutôt que `StrEnum` (3.11+) : l'image Docker tourne en Python 3.10.
 class EtatTache(str, Enum):
-    A_FAIRE = "a_faire"
-    EN_COURS = "en_cours"
-    FAIT = "fait"
-    BLOQUE = "bloque"
-    ABANDONNE = "abandonne"
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+    BLOCKED = "blocked"
+    ABANDONED = "abandoned"
 
 
-OUVERTS = frozenset({EtatTache.A_FAIRE, EtatTache.EN_COURS})
-_EXIGE_RAISON = frozenset({EtatTache.BLOQUE, EtatTache.ABANDONNE})
-_CASE = {EtatTache.A_FAIRE: "[ ]", EtatTache.EN_COURS: "[>]", EtatTache.FAIT: "[x]",
-         EtatTache.BLOQUE: "[!]", EtatTache.ABANDONNE: "[-]"}
+OUVERTS = frozenset({EtatTache.TODO, EtatTache.IN_PROGRESS})
+_EXIGE_RAISON = frozenset({EtatTache.BLOCKED, EtatTache.ABANDONED})
+_CASE = {EtatTache.TODO: "[ ]", EtatTache.IN_PROGRESS: "[>]", EtatTache.DONE: "[x]",
+         EtatTache.BLOCKED: "[!]", EtatTache.ABANDONED: "[-]"}
 
 
 class Tache(BaseModel):
     titre: str = Field(min_length=1, max_length=200)
-    etat: EtatTache = EtatTache.A_FAIRE
+    etat: EtatTache = EtatTache.TODO
     raison: str = Field(default="", max_length=300)
     # Ce qui PROUVE qu'une tâche est faite (« pytest -q : 9 passed », « curl /api/notes → 200 »).
-    # Exigée au passage à `fait` : le 2026-10-02 le modèle marquait tout fait pour sortir d'une relance,
-    # sans rien avoir exécuté. Le harnais ne juge pas la vérité, mais une preuve se lit et se vérifie.
+    # Exigée au passage à `done`, parce qu'un modèle marquait tout fait sans rien avoir exécuté.
     preuve: str = Field(default="", max_length=300)
 
 
@@ -56,11 +55,11 @@ DESCRIPTION = DescriptionOutil(
     description=(
         "Your task list for the current request, replaced in full at each call. For any request of "
         "more than two steps, call it FIRST with your plan, then again whenever an item CHANGES: one "
-        "item `en_cours` at a time; `fait` only once a command proved it, and that item needs `preuve` "
-        "(the check and its result, e.g. `pytest -q: 9 passed`). Never mark an item `fait` to end a turn: "
-        "do it first. Only WORK items go in the list — not « reply to the user ». The harness will not "
-        "let your turn end while an item is `a_faire` or `en_cours` — finish it, or mark it `bloque` "
-        "(needs the user: put the question in `raison`) or `abandonne` (with the reason)."
+        "item `in_progress` at a time; `done` only once a command proved it, and that item needs `evidence` "
+        "(the check and its result, e.g. `pytest -q: 9 passed`). Never mark an item `done` to end a turn: "
+        "do it first. Only WORK items go in the list — not reply to the user. The harness will not "
+        "let your turn end while an item is `todo` or `in_progress` — finish it, or mark it `blocked` "
+        "(needs the user: put the question in `reason`) or `abandoned` (with the reason)."
     ),
     parametres={
         "type": "object",
@@ -73,9 +72,9 @@ DESCRIPTION = DescriptionOutil(
                     "properties": {
                         "titre": {"type": "string", "description": "What this step delivers, in a few words."},
                         "etat": {"type": "string", "enum": [e.value for e in EtatTache]},
-                        "raison": {"type": "string", "description": "Required for `bloque` and `abandonne`."},
+                        "raison": {"type": "string", "description": "Required for `blocked` and `abandoned`."},
                         "preuve": {"type": "string",
-                                   "description": "Required when an item becomes `fait`: the check that proved it."},
+                                   "description": "Required when an item becomes `done`: the check that proved it."},
                     },
                     "required": ["titre", "etat"],
                 },
@@ -88,18 +87,18 @@ DESCRIPTION = DescriptionOutil(
 
 
 def _verifier_transitions(avant: list[Tache], apres: list[Tache]) -> None:
-    """Refuse une liste inchangée (boucle) et un passage à `fait` sans preuve."""
+    """Refuse une liste inchangée (boucle) et un passage à `done` sans preuve."""
     if avant and [(t.titre, t.etat) for t in avant] == [(t.titre, t.etat) for t in apres]:
         raise EchecOutil(
-            "Échec : liste inchangée. N'appelle `suivre_taches` que quand une tâche CHANGE. Si tout est "
-            "fait, écris maintenant ta réponse finale à l'utilisateur, sans autre appel.")
-    deja_faites = {t.titre for t in avant if t.etat == EtatTache.FAIT}
+            "Failed: the list is unchanged. Call `todo_write` only when an item CHANGES. If everything is "
+            "done, write your final answer to the user now, without another call.")
+    deja_faites = {t.titre for t in avant if t.etat == EtatTache.DONE}
     sans_preuve = [t.titre for t in apres
-                   if t.etat == EtatTache.FAIT and t.titre not in deja_faites and not t.preuve.strip()]
+                   if t.etat == EtatTache.DONE and t.titre not in deja_faites and not t.preuve.strip()]
     if sans_preuve:
         raise EchecOutil(
-            f"Échec : {sans_preuve} passe(nt) à `fait` sans `preuve`. Indique la vérification qui le prouve "
-            "(commande et résultat). Si tu ne l'as pas encore faite, laisse la tâche `en_cours` et fais-la.")
+            f"Failed: {sans_preuve} set to `done` without `evidence`. Give the check that proves it (command "
+            "and result). If you have not run it yet, keep the item `in_progress` and do it.")
 
 
 def _lire(arguments: dict[str, Any]) -> list[Tache]:
@@ -108,35 +107,35 @@ def _lire(arguments: dict[str, Any]) -> list[Tache]:
         try:
             brut = json.loads(brut)
         except json.JSONDecodeError as exc:
-            raise EchecOutil(f"Échec : `taches` n'est pas une liste JSON lisible ({exc}).") from exc
+            raise EchecOutil(f"Failed: `tasks` is not readable as a JSON list ({exc}).") from exc
     if not isinstance(brut, list) or len(brut) > TACHES_MAX:
-        raise EchecOutil(f"Échec : `taches` attend la liste COMPLÈTE des tâches ({TACHES_MAX} au plus).")
+        raise EchecOutil(f"Failed: `tasks` expects the COMPLETE list of tasks ({TACHES_MAX} at most).")
     try:
         taches = [Tache.model_validate(t) for t in brut]
     except ValidationError as exc:
-        raise EchecOutil(f"Échec : tâche invalide — {exc.errors()[0]['msg']}. États permis : "
+        raise EchecOutil(f"Failed: invalid task — {exc.errors()[0]['msg']}. Allowed statuses: "
                          f"{', '.join(e.value for e in EtatTache)}.") from exc
     sans_raison = [t.titre for t in taches if t.etat in _EXIGE_RAISON and not t.raison.strip()]
     if sans_raison:
-        raise EchecOutil(f"Échec : `raison` obligatoire pour une tâche bloquée ou abandonnée : {sans_raison}.")
+        raise EchecOutil(f"Failed: `reason` is required for blocked or abandoned tasks: {sans_raison}.")
     return taches
 
 
 def rendre(taches: list[Tache]) -> str:
-    faites = sum(t.etat == EtatTache.FAIT for t in taches)
+    faites = sum(t.etat == EtatTache.DONE for t in taches)
     lignes = [f"{_CASE[t.etat]} {t.titre}" + (f" — {t.raison}" if t.raison else "")
-              + (f" — preuve : {t.preuve}" if t.preuve and t.etat == EtatTache.FAIT else "") for t in taches]
-    return f"Tâches ({faites}/{len(taches)} faites) :\n" + "\n".join(lignes)
+              + (f" — evidence: {t.preuve}" if t.preuve and t.etat == EtatTache.DONE else "") for t in taches]
+    return f"Tasks ({faites}/{len(taches)} done):\n" + "\n".join(lignes)
 
 
 async def _executer(arguments: dict[str, Any], contexte: ContexteExecution) -> str:
     taches = _lire(arguments)
     _verifier_transitions(_LISTES.get(contexte.conversation_id, []), taches)
     _LISTES[contexte.conversation_id] = taches
-    en_cours = sum(t.etat == EtatTache.EN_COURS for t in taches)
+    en_cours = sum(t.etat == EtatTache.IN_PROGRESS for t in taches)
     logger.info("Tâches de {} : {} dont {} ouverte(s).", contexte.conversation_id, len(taches),
                 len(taches_ouvertes(contexte.conversation_id)))
-    avis = "\nNote : une seule tâche `en_cours` à la fois." if en_cours > 1 else ""
+    avis = "\nNote: only one task in_progress at a time." if en_cours > 1 else ""
     return rendre(taches) + avis
 
 

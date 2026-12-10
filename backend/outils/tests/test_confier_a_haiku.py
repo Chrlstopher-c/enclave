@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.outils import fichiers_ecrire
 from backend.outils import confier_a_haiku, socle
 from backend.outils.contrat import ContexteExecution, EchecOutil
 from backend.outils.registre import descriptions
@@ -37,9 +38,9 @@ def test_aller_retour_sans_rien_du_projet(monkeypatch: pytest.MonkeyPatch, ctx: 
 
 
 def test_fuite_bloquee(ctx: ContexteExecution) -> None:
-    with pytest.raises(EchecOutil, match="Refusé avant envoi"):
+    with pytest.raises(EchecOutil, match="Refused before sending"):
         asyncio.run(confier_a_haiku.executer({"tache": "build the acmecorp invoice page"}, ctx))
-    with pytest.raises(EchecOutil, match="Refusé avant envoi"):
+    with pytest.raises(EchecOutil, match="Refused before sending"):
         asyncio.run(confier_a_haiku.executer({"tache": "call https://api.example.org/v1"}, ctx))
 
 
@@ -51,9 +52,13 @@ def test_refus_hors_projet(tmp_path: Path) -> None:
 def test_socle_hybride_en_mode_projet(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESUMEUR_URL", "http://relais")
     monkeypatch.setenv("RESUMEUR_JETON", "x")
-    outils = descriptions()
-    assert "HYBRID MODE" in socle.construire(outils, projet="p")
-    assert "HYBRID MODE" not in socle.construire(outils)
+    from backend.outils import differes
+
+    differes.devoiler("c-socle", {"confier_a_haiku"})
+    outils = descriptions(hybride=True, conversation_id="c-socle")
+    assert "HYBRID MODE" in socle.construire(outils, projet="p", hybride=True)
+    assert "HYBRID MODE" not in socle.construire(outils, projet="p")
+    assert "HYBRID MODE" not in socle.construire(outils, hybride=True)
 
 
 def test_ecriture_locale_refusee_en_mode_hybride(monkeypatch: pytest.MonkeyPatch, ctx: ContexteExecution) -> None:
@@ -61,9 +66,11 @@ def test_ecriture_locale_refusee_en_mode_hybride(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setenv("RESUMEUR_URL", "http://relais")
     monkeypatch.setenv("RESUMEUR_JETON", "x")
+    asyncio.run(fichiers_ecrire._ecrire({"chemin": "libre.js", "contenu": "x" * 2000}, ctx))
+    ctx = ctx.model_copy(update={"hybride": True})
     with pytest.raises(EchecOutil, match="HYBRID MODE"):
-        asyncio.run(fichiers_bac._ecrire({"chemin": "big.js", "contenu": "x" * 2000}, ctx))
-    asyncio.run(fichiers_bac._ecrire({"chemin": "petit.txt", "contenu": "ok"}, ctx))
+        asyncio.run(fichiers_ecrire._ecrire({"chemin": "big.js", "contenu": "x" * 2000}, ctx))
+    asyncio.run(fichiers_ecrire._ecrire({"chemin": "petit.txt", "contenu": "ok"}, ctx))
     assert (ctx.racine_bac / "petit.txt").read_text() == "ok"
     monkeypatch.setenv("MODE_HYBRIDE", "0")
-    asyncio.run(fichiers_bac._ecrire({"chemin": "big.js", "contenu": "x" * 2000}, ctx))
+    asyncio.run(fichiers_ecrire._ecrire({"chemin": "big.js", "contenu": "x" * 2000}, ctx))

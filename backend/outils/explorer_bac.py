@@ -130,14 +130,14 @@ def _fichiers(racine: Path, motif: str) -> list[Path]:
                    if c.relative_to(racine).match(motif_effectif) or fnmatch.fnmatch(c.name, motif_effectif)
                    or fnmatch.fnmatch(c.relative_to(racine).as_posix(), a_plat)]
     except (OSError, ValueError) as exc:
-        raise EchecOutil(f"Pattern « {motif} » cannot be used: {exc}") from exc
+        raise EchecOutil(f"Failed: pattern `{motif}` cannot be used: {exc}") from exc
     return sorted(retenus)
 
 
 def _lister(racine: Path, motif: str, prefixe: str = "") -> str:
     fichiers = _fichiers(racine, motif)
     if not fichiers:
-        precision = f" matching « {motif} »" if motif else ""
+        precision = f" matching `{motif}`" if motif else ""
         return (f"The sandbox contains no file{precision}. "
                 "Nothing has been written here yet, or the pattern matches nothing.")
     lignes = [f"{len(fichiers)} fichier(s) dans le bac :"]
@@ -147,9 +147,9 @@ def _lister(racine: Path, motif: str, prefixe: str = "") -> str:
         except OSError:
             taille = -1
         relatif = f"{prefixe}{chemin.relative_to(racine).as_posix()}"
-        lignes.append(f"  {relatif}  ({taille} octets)" if taille >= 0 else f"  {relatif}  (illisible)")
+        lignes.append(f"  {relatif}  ({taille} bytes)" if taille >= 0 else f"  {relatif}  (unreadable)")
     if len(fichiers) > FICHIERS_MAX:
-        lignes.append(f"  [liste tronquée : {len(fichiers) - FICHIERS_MAX} fichier(s) de plus, "
+        lignes.append(f"  [list truncated: {len(fichiers) - FICHIERS_MAX} more file(s), "
                       f"affiner avec `motif`]")
     return "\n".join(lignes)
 
@@ -190,11 +190,11 @@ def _chercher(racine: Path, texte: str, motif: str, prefixe: str = "") -> str:
                 extrait = ligne.strip()[:LONGUEUR_LIGNE_MAX]
                 lignes.append(f"  {prefixe}{chemin.relative_to(racine).as_posix()}:{numero}: {extrait}")
     if not total:
-        return (f"« {texte} » appears in no file of the sandbox. "
+        return (f"`{texte}` appears in no file of the sandbox. "
                 "Check the spelling, or list the files first with `lister_fichiers`.")
-    entete = f"{total} correspondance(s) pour « {texte} » :"
+    entete = f"{total} match(es) for `{texte}`:"
     if total > CORRESPONDANCES_MAX:
-        lignes.append(f"  [tronqué : {total - CORRESPONDANCES_MAX} correspondance(s) de plus]")
+        lignes.append(f"  [truncated: {total - CORRESPONDANCES_MAX} more match(es)]")
     return "\n".join([entete, *lignes])
 
 

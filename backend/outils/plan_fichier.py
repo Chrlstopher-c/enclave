@@ -81,16 +81,16 @@ async def _executer(arguments: dict[str, Any], contexte: ContexteExecution) -> s
     try:
         cible = resoudre_dans_bac(contexte.racine_bac, chemin)
     except CheminHorsBac as exc:
-        raise EchecOutil(f"Échec : {exc}") from exc
+        raise EchecOutil(f"Failed: {exc}") from exc
     if not cible.is_file():
-        raise EchecOutil(f"Échec : « {chemin} » n'existe pas.")
+        raise EchecOutil(f"Failed: `{chemin}` does not exist.")
     try:
         if cible.stat().st_size > TAILLE_MAX_OCTETS:
-            raise EchecOutil(f"Échec : « {chemin} » est trop gros pour un plan ; utiliser `chercher_dans_fichiers`.")
+            raise EchecOutil(f"Failed: `{chemin}` is too large for an outline; use `search_files`.")
         texte = cible.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise EchecOutil(f"Échec : « {chemin} » illisible en texte ({exc}).") from exc
-    return f"Plan de « {chemin} » — {plan(texte, Path(chemin).suffix.lower())}"
+        raise EchecOutil(f"Failed: `{chemin}` is not readable as text ({exc}).") from exc
+    return f"Outline of `{chemin}` — {plan(texte, Path(chemin).suffix.lower())}"
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=_executer)

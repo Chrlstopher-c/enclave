@@ -56,4 +56,15 @@ def lire(identifiant: str) -> PlanChargement | None:
         return None
 
 
-__all__ = ["lire", "retenir"]
+def tous() -> dict[str, PlanChargement]:
+    """Tous les plans éprouvés lisibles, par identifiant de modèle ; une entrée invalide est ignorée."""
+    plans: dict[str, PlanChargement] = {}
+    for identifiant, brut in _tous().items():
+        try:
+            plans[identifiant] = PlanChargement.model_validate(brut)
+        except ValueError as exc:
+            logger.warning("Plan éprouvé de {} invalide, ignoré : {}", identifiant, exc)
+    return plans
+
+
+__all__ = ["lire", "retenir", "tous"]

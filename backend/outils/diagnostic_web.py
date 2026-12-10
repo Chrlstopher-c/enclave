@@ -63,18 +63,18 @@ async def echec_reseau(url: str, exc: httpx.HTTPError) -> str:
                 "cannot be resolved). This is not about this site. Do not try other web calls now: work with "
                 "local sources (`doc <package>`, `--help`, the installed code) and tell the user the web is down.")
     if isinstance(exc, httpx.ConnectError) and _nom_inconnu(exc):
-        cause = (f"the domain « {hote} » does not exist (DNS: no such name), while the Internet works. "
+        cause = (f"the domain `{hote}` does not exist (DNS: no such name), while the Internet works. "
                  "PERMANENT: the address is probably invented or misspelled. Do not try variants of it.")
     elif isinstance(exc, httpx.TimeoutException):
-        cause = (f"« {hote} » did not answer in time, while the Internet works. TEMPORARY, on their side: at most "
+        cause = (f"`{hote}` did not answer in time, while the Internet works. TEMPORARY, on their side: at most "
                  "one retry later; prefer another source now.")
     elif isinstance(exc, httpx.ConnectError):
-        cause = (f"« {hote} » refused or dropped the connection, while the Internet works. The site is down or "
+        cause = (f"`{hote}` refused or dropped the connection, while the Internet works. The site is down or "
                  "blocks this tool. Use another source.")
     elif "certificate" in str(exc).lower() or "ssl" in str(exc).lower():
-        cause = f"« {hote} » has a broken HTTPS certificate. Unusable; use another source."
+        cause = f"`{hote}` has a broken HTTPS certificate. Unusable; use another source."
     else:
-        cause = f"« {hote} » could not be read ({type(exc).__name__}: {exc}), while the Internet works."
+        cause = f"`{hote}` could not be read ({type(exc).__name__}: {exc}), while the Internet works."
     return f"FETCH FAILED — {url}: {cause}\n{_SEUL_CE_LIEN}\nNext: {_SOURCES}"
 
 

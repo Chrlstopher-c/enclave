@@ -58,3 +58,11 @@ def test_faute_de_frappe_rattachee_a_l_outil_proche() -> None:
     assert interne("chercher_dans_fichings", {})[0] == "chercher_dans_fichiers"
     assert interne("read_fil", {"path": "a"}) == ("lire_fichier", {"chemin": "a"})
     assert interne("totalement_autre", {})[0] == "totalement_autre"
+
+
+def test_un_appel_aux_arguments_coupes_ne_bloque_plus_la_conversation() -> None:
+    """2026-11-25 : arguments « { » restés à l'historique → llama-server 500 à chaque message suivant."""
+    message = MessageChat(role="assistant", content="", tool_calls=[{"id": "1", "type": "function", "function": {
+        "name": "suivre_taches", "arguments": "{"}}])
+    appel = publier_messages([message])[0].tool_calls[0]
+    assert appel["function"]["name"] == "todo_write" and appel["function"]["arguments"] == "{}"

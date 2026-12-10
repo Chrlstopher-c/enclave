@@ -54,7 +54,7 @@ def _lancer(outil, arguments: dict, contexte: ContexteExecution) -> str:
 
 def test_liste_schema_et_appel_par_stdio(contexte: ContexteExecution) -> None:
     liste = _lancer(OUTIL_MCP_OUTILS, {"serveur": "eco"}, contexte)
-    assert liste.startswith("1 outil(s)") and "- echo: Renvoie le texte." in liste
+    assert liste.startswith("1 tool(s)") and "- echo: Renvoie le texte." in liste
     schema = _lancer(OUTIL_MCP_OUTILS, {"serveur": "eco", "outil": "echo"}, contexte)
     assert '"texte"' in schema
     sortie = _lancer(OUTIL_MCP_APPELER, {"serveur": "eco", "outil": "echo", "arguments": {"texte": "salut"}}, contexte)
@@ -65,7 +65,7 @@ def test_liste_schema_et_appel_par_stdio(contexte: ContexteExecution) -> None:
 def test_erreurs_rendues_en_echec(contexte: ContexteExecution) -> None:
     with pytest.raises(EchecOutil, match="outil inconnu"):
         _lancer(OUTIL_MCP_APPELER, {"serveur": "eco", "outil": "absent"}, contexte)
-    with pytest.raises(EchecOutil, match="inconnu"):
+    with pytest.raises(EchecOutil, match="unknown"):
         _lancer(OUTIL_MCP_OUTILS, {"serveur": "fantome"}, contexte)
 
 

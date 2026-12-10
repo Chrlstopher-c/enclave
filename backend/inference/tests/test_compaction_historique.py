@@ -16,7 +16,8 @@ message enregistré et l'affichage restent entiers — c'est une économie de co
 
 from __future__ import annotations
 
-from backend.inference import (
+from backend.inference.entree import messages_depuis as _messages_depuis
+from backend.inference.harnais_outils import (
     BALISE_ENTREE_FERMANTE,
     BALISE_ENTREE_OUVRANTE,
     BALISE_OUTIL_FERMANTE,
@@ -27,7 +28,6 @@ from backend.inference import (
     LIGNES_BLOC_HISTORIQUE,
     _annonce,
     _compacter_blocs_outils,
-    _messages_depuis,
 )
 
 

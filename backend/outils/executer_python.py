@@ -9,6 +9,7 @@ dans `balayage_bac.py`. Ce module ne fait que les relier et mettre en forme le r
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 from loguru import logger
@@ -22,8 +23,9 @@ from backend.outils.bac_a_sable import (
     resoudre_dans_bac,
 )
 from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac
-from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
+from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil, tronque_debut_fin
 from backend.outils.garde_fous import CommandeRefusee, verifier_code_python
+from backend.outils.sorties import ecrire_sortie
 
 NOM = "executer_python"
 
@@ -81,24 +83,59 @@ DESCRIPTION = DescriptionOutil(
 )
 
 
-def _tronque(texte: str) -> str:
+def sens_sortie(code: int, tue: bool) -> str:
+    """Ce que dit le code de sortie, en un mot pour le modèle."""
+    if tue:
+        return "timeout"
+    if code == 0:
+        return "ok"
+    if code == -1:
+        return "the workshop did not answer"
+    if code < 0:
+        return f"killed by signal {-code}"
+    return "error"
+
+
+def _bloc(nom: str, texte: str) -> str:
+    """Un flux de sortie : entier s'il tient, sinon début 40 % et fin 60 % (la suite est dans le fichier complet)."""
+    if not texte.strip():
+        return ""
     if len(texte) <= LONGUEUR_SORTIE_MAX:
-        return texte
-    return f"{texte[:LONGUEUR_SORTIE_MAX]}\n[sortie tronquée à {LONGUEUR_SORTIE_MAX} caractères]"
+        return f"{nom} ({len(texte)} chars):\n{texte}"
+    rendu = tronque_debut_fin(texte, LONGUEUR_SORTIE_MAX)
+    return f"{nom} ({len(texte)} chars, showing first 40% + last 60%):\n{rendu}"
 
 
-def _formater(resultat: Any, fichiers: list[Any]) -> str:
-    lignes = [f"Code de retour : {resultat.code_retour} (durée : {resultat.duree_s:.2f} s)"]
-    if resultat.tue_par_filet_securite:
-        lignes.append("Processus tué : dépassement du temps autorisé (temps processeur ou filet de sécurité).")
-    if resultat.sortie.strip():
-        lignes.append(f"Sortie standard :\n{_tronque(resultat.sortie)}")
-    if resultat.erreur.strip():
-        lignes.append(f"Sortie d'erreur :\n{_tronque(resultat.erreur)}")
+def _complet(resultat: Any) -> str:
+    """Sortie complète d'une exécution : stdout, puis stderr s'il existe."""
+    if not resultat.erreur.strip():
+        return resultat.sortie
+    return f"{resultat.sortie}\n--- stderr ---\n{resultat.erreur}"
+
+
+def _formater(resultat: Any, fichiers: list[Any], chemin_sortie: str | None) -> str:
+    """Résultat au format du contrat : `exit_code`, `duration`, flux tronqués, chemin de la sortie complète."""
+    lignes = [
+        f"exit_code: {resultat.code_retour} ({sens_sortie(resultat.code_retour, resultat.tue_par_filet_securite)})",
+        f"duration: {resultat.duree_s:.2f}s",
+    ]
+    for nom, texte in (("stdout", resultat.sortie), ("stderr", resultat.erreur)):
+        bloc = _bloc(nom, texte)
+        if bloc:
+            lignes.append(bloc)
+    if chemin_sortie:
+        lignes.append(f"[full output: {chemin_sortie}]")
     if fichiers:
         noms = ", ".join(f"{f.nom_affiche} (id {f.id})" for f in fichiers)
-        lignes.append(f"Fichier(s) produit(s), déposés dans la conversation : {noms}")
-    return "\n\n".join(lignes)
+        lignes.append(f"files_produced: {noms}")
+    return "\n".join(lignes)
+
+
+def _sortie_si_longue(resultat: Any, racine: Path) -> str | None:
+    """Écrit la sortie complète dans `.echohub/sorties/` quand un flux dépasse la limite ; rend son chemin."""
+    if max(len(resultat.sortie), len(resultat.erreur)) <= LONGUEUR_SORTIE_MAX:
+        return None
+    return ecrire_sortie(racine, _complet(resultat))
 
 
 # Lanceur d'un fichier du bac, exécuté par le processus confiné.
@@ -135,14 +172,14 @@ def _source_a_executer(arguments: dict[str, Any], contexte: ContexteExecution) -
     if fichier:
         cible = resoudre_dans_bac(contexte.racine_bac, fichier)
         if not cible.is_file():
-            raise CheminHorsBac(f"« {fichier} » n'existe pas dans le bac. Le créer avec `ecrire_fichier`.")
+            raise CheminHorsBac(f"`{fichier}` does not exist in the sandbox. Create it first with `write_file`.")
         # Forme résolue puis relative : normalisée, et l'appartenance au bac vient d'être vérifiée.
         relatif = cible.relative_to(contexte.racine_bac.resolve())
         return _GABARIT_LANCEUR.format(chemin=str(relatif))
     code = str(arguments.get("code", "")).strip()
     if not code:
         raise CheminHorsBac(
-            "Ni « fichier » ni « code » fourni. Donner le chemin d'un fichier du bac, ou du code à exécuter."
+            "Failed: neither `path` nor `code` was given. Pass the path of a sandbox file, or the code to run."
         )
     return code
 
@@ -158,7 +195,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     try:
         code = _source_a_executer(arguments, contexte)
     except CheminHorsBac as exc:
-        return f"Échec : {exc}"
+        return f"Failed: {exc}"
     try:
         verifier_code_python(code, chemin_dans_atelier(contexte.racine_bac))
     except CommandeRefusee as exc:
@@ -171,7 +208,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
         "executer_python : code_retour={} durée={:.2f}s fichiers_produits={}",
         resultat.code_retour, resultat.duree_s, len(fichiers),
     )
-    return _formater(resultat, fichiers)
+    return _formater(resultat, fichiers, _sortie_si_longue(resultat, contexte.racine_bac))
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=executer)

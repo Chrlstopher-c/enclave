@@ -19,6 +19,13 @@ import re
 
 from backend.inference.engines_adapters.contrat import MessageChat, separer_raisonnement
 
+_RAISONNEMENT = re.compile(r"<think>.*?(?:</think>|$)", re.DOTALL)
+
+
+def visible(texte: str) -> str:
+    """Ce que l'utilisateur lit : le texte sans son raisonnement."""
+    return _RAISONNEMENT.sub("", texte).strip()
+
 """Balises du flux annonçant un outil. Elles voyagent dans le texte de la réponse, comme celles du
 raisonnement, et l'interface les replie de la même façon : l'utilisateur voit la recherche se
 faire, sans que le résultat brut n'écrase la réponse.

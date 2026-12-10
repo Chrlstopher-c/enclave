@@ -98,7 +98,7 @@ def test_un_appel_incomplet_echoue_en_disant_quoi_envoyer(
     )
 
     assert not resultat.succes, "un appel vide n'est pas un succès"
-    assert "chemin" in resultat.texte and "contenu" in resultat.texte
+    assert "path" in resultat.texte and "content" in resultat.texte
     assert "SAME call" in resultat.texte
     assert "nothing" in resultat.texte, "ce que le modèle a envoyé est rappelé"
 

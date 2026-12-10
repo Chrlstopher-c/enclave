@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.outils.fichiers_bac import _type_mime_devine
+from backend.outils.fichiers_ecrire import _type_mime_devine
 
 
 def _ecrire(dossier: Path, nom: str, octets: bytes) -> Path:

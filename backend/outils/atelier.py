@@ -51,10 +51,10 @@ class AtelierInjoignable(Exception):
 def _message_repli(cause: str) -> str:
     """Texte rendu au modèle quand l'atelier ne répond pas : dit quoi faire, pas seulement quoi rater."""
     return (
-        "L'atelier d'exécution n'est pas disponible "
-        f"({cause}). Aucune commande ni aucun code n'a été exécuté. "
-        "Démarrer l'atelier avec « docker compose up -d echohub-atelier » depuis la racine du "
-        "projet, puis réessayer. Ne pas prétendre que la commande a abouti."
+        "Failed: the workshop is not available "
+        f"({cause}). No command or code was run. "
+        "Start it with `docker compose up -d echohub-atelier` from the project root, then retry. "
+        "Do not claim that the command succeeded."
     )
 
 

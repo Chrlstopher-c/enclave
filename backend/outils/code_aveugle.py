@@ -99,9 +99,9 @@ def fuites(spec: Spec, canaris: list[str]) -> list[str]:
 
 def fuites_texte(texte: str, canaris: list[str]) -> list[str]:
     """La même garde sur un texte libre (tâche confiée, fichier renvoyé)."""
-    trouve = [f"{genre} « {m.group(0)[:60]} »" for genre, motif in _FUITES for m in motif.finditer(texte)]
+    trouve = [f"{genre} `{m.group(0)[:60]}`" for genre, motif in _FUITES for m in motif.finditer(texte)]
     bas = texte.lower()
-    trouve += [f"terme sensible « {c} »" for c in canaris if len(c) > 2 and c.lower() in bas]
+    trouve += [f"sensitive term `{c}`" for c in canaris if len(c) > 2 and c.lower() in bas]
     return trouve
 
 

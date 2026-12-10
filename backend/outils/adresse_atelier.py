@@ -38,6 +38,6 @@ def vers_atelier(parametres: dict[str, Any]) -> tuple[dict[str, Any], str | None
             sortie[cle] = valeur
     if not change:
         return parametres, None
-    note = (f"(Adresse locale réécrite en http://{hote}:<port> : le navigateur tourne dans un autre conteneur, "
-            f"où localhost ne mène pas à l'atelier. Utilise directement http://{hote}:<port>.)")
+    note = (f"(Local address rewritten to http://{hote}:<port>: the browser runs in another container, "
+            f"where localhost does not reach the workshop. Use http://{hote}:<port> directly.)")
     return sortie, note

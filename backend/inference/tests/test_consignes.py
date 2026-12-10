@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import backend.inference as domaine_inference
+from backend.inference.tests.outillage import brancher_superviseur
 from backend.chat.modeles import ParametresEchantillonnage
 from backend.chat.port_inference import MessageInference, RequeteGeneration
 from backend.inference import MoteurChat, consignes
@@ -41,7 +42,7 @@ def _jouer(monkeypatch: Any, scenario: list[str], glisser_au_tour: int) -> tuple
                                                parametres={"type": "object", "properties": {}}), executer=lire)
     monkeypatch.setitem(registre._OUTILS, "lire_fichier", outil)
     modele = _Modele(scenario, glisser_au_tour)
-    monkeypatch.setattr(domaine_inference, "superviseur", modele)
+    brancher_superviseur(monkeypatch, modele)
     recu: list[str] = []
 
     async def consommer() -> None:

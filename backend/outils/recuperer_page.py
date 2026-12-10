@@ -125,7 +125,7 @@ def _valider(url: str) -> str:
             'for example: {"url": "https://example.com/page"}')
     if not propre.startswith(("http://", "https://")):
         raise EchecOutil(
-            f"« {propre} » is not a web address. It must start with http:// or https://. "
+            f"`{propre}` is not a web address. It must start with http:// or https://. "
             "To read a file of this conversation, use `lire_fichier` instead.")
     return propre
 

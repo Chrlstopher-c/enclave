@@ -17,8 +17,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from backend.inference.engines_adapters.contrat import MessageChat
-from backend.inference.fin_projet import visible
-from backend.inference.harnais_outils import _sans_appels_outils
+from backend.inference.harnais_outils import _sans_appels_outils, visible
 
 OUVERTURE_APPEL = "<tool_call>\n"
 _REFLEXION_VIDE = re.compile(r"^\s*<think>\s*</think>\s*")

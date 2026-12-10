@@ -14,6 +14,7 @@ from loguru import logger
 
 from backend.agent import AWARENESS, AWARENESS_NOTES, attribuer, lire_texte, memoire, methodes, racine, skills
 from backend.outils.bac_a_sable import LIMITES_REELLES_TEXTE
+from backend.outils.environnement import ATELIER
 from backend.outils.contrat import DescriptionOutil
 from backend.outils.mcp_registre import serveurs_connus
 
@@ -63,7 +64,9 @@ def contenu(descriptions: Sequence[DescriptionOutil], projet_courant: str | None
     souvenirs = memoire()
     lignes += ["## Mémoire", "", f"{len(souvenirs)} souvenir(s) dans `~agent/memoire/` (index dans le socle).", ""]
     lignes += _projets(projet_courant)
-    lignes += ["## Environnement d'exécution", "", LIMITES_REELLES_TEXTE, ""]
+    # En mode projet, le texte du bac de conversation (« les projets te sont interdits ») est faux : audit du 2026-11-25.
+    environnement = ATELIER if projet_courant else LIMITES_REELLES_TEXTE
+    lignes += ["## Environnement d'exécution", "", environnement, ""]
     notes = lire_texte(AWARENESS_NOTES, NOTES_MAX).strip()
     if notes:
         lignes += ["## Notes de Chris", "", notes, ""]

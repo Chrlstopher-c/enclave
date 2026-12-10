@@ -44,10 +44,10 @@ _SCHEMA: dict[str, Any] = {
 DESCRIPTION = DescriptionOutil(
     nom=NOM,
     description=(
-        "Shows an EXISTING file in the conversation as a clickable card the user can open to read "
-        "its source or see a preview. The file must already exist — produced by `executer_python` "
-        "or attached by the user; this tool displays, it never creates. Use it after producing or "
-        "receiving a file worth showing, not for a purely textual result."
+        "Displays a FILE as a card the user can open. Only with the name or id of a file that a tool "
+        "produced in THIS conversation (e.g. `executer_python` saved it) or that the user attached — never "
+        "an invented id. It shows files, nothing else: to introduce yourself, explain or summarise, just "
+        "answer in text."
     ),
     parametres=_SCHEMA,
     # Le modèle désigne un fichier par le nom qu'il lui a donné, et nomme l'argument comme il vient
@@ -82,9 +82,9 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     except FichierIntrouvable as exc:
         logger.warning("presenter_fichier : « {} » introuvable dans {}", reference, contexte.conversation_id)
         raise EchecOutil(
-            f"Échec : aucun fichier « {reference} » dans cette conversation. "
-            "Les fichiers disponibles sont ceux écrits avec `ecrire_fichier` ou produits par "
-            "`executer_python`, et ceux joints par l'utilisateur. Écrire le fichier d'abord."
+            f"Failed: no file `{reference}` in this conversation. Only files produced here by a tool or attached by the user can be shown. "
+            "Do not retry with another identifier: "
+            "if no file was wanted, answer in text."
         ) from exc
     return json.dumps(
         {

@@ -24,6 +24,7 @@ from typing import Literal
 import threading
 
 import apercu
+import commandes
 import processus
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -70,6 +71,21 @@ class RequeteProcessus(BaseModel):
     nom: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_.-]*$")
     commande: str = ""
     lignes: int = Field(default=80, gt=0, le=400)
+
+
+class RequeteCommandeFond(BaseModel):
+    identifiant: str = Field(pattern=r"^cmd_[0-9a-f]{12}$")
+    sous_dossier: str = Field(min_length=1)
+    racine: Racine = "workspace"
+    commande: str = Field(min_length=1)
+    timeout_s: int = Field(gt=0, le=3600)
+
+
+class RequeteLecture(BaseModel):
+    sous_dossier: str = Field(min_length=1)
+    racine: Racine = "workspace"
+    pos_out: int = Field(default=0, ge=0)
+    pos_err: int = Field(default=0, ge=0)
 
 
 class RequeteApercu(BaseModel):
@@ -218,6 +234,41 @@ def piloter_processus(action: str, requete: RequeteProcessus) -> dict[str, objec
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"Aucun processus « {requete.nom} » ici.") from exc
     raise HTTPException(status_code=404, detail=f"Action inconnue : {action}.")
+
+
+@app.post("/commandes/lancer", dependencies=[Depends(verifier_jeton)])
+def lancer_commande_route(requete: RequeteCommandeFond) -> dict[str, object]:
+    """Commande `run_command` détachée, avec son délai. Sa sortie se lit par `/commandes/{id}/sortie`."""
+    cwd = _dossier_travail(requete.sous_dossier, requete.racine)
+    try:
+        return commandes.lancer_commande(cwd, requete.identifiant, requete.commande, requete.timeout_s)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/commandes/{identifiant}/sortie", dependencies=[Depends(verifier_jeton)])
+def lire_sortie_commande(identifiant: str, requete: RequeteLecture) -> dict[str, object]:
+    """État de la commande et sortie ajoutée depuis les positions données (lecture incrémentale)."""
+    cwd = _dossier_travail(requete.sous_dossier, requete.racine)
+    try:
+        etat = commandes.lire(cwd, identifiant, requete.pos_out, requete.pos_err)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Aucune commande « {identifiant} » ici.") from exc
+    if not etat["vivant"]:
+        _retroceder(cwd)
+    return etat
+
+
+@app.post("/commandes/{identifiant}/arreter", dependencies=[Depends(verifier_jeton)])
+def arreter_commande_route(identifiant: str, requete: RequeteLecture) -> dict[str, object]:
+    """Tue le groupe de processus de la commande (enfants compris) et rend son état."""
+    cwd = _dossier_travail(requete.sous_dossier, requete.racine)
+    try:
+        etat = commandes.arreter_commande(cwd, identifiant, requete.pos_out, requete.pos_err)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Aucune commande « {identifiant} » ici.") from exc
+    _retroceder(cwd)
+    return etat
 
 
 @app.get("/apercu", dependencies=[Depends(verifier_jeton)])
