@@ -1091,13 +1091,16 @@ def _contexte_execution(requete: object) -> ContexteExecution:
     if not conversation_id:
         raise ValueError("RequeteGeneration sans conversation_id : contrat du port violé.")
     projet = getattr(requete, "projet", None)
+    confinee = bool(getattr(requete, "confinee", False))
     if projet:
         from backend.projets import chemin_projet
 
-        return ContexteExecution(conversation_id=conversation_id, racine_bac=chemin_projet(projet), projet=projet)
+        return ContexteExecution(conversation_id=conversation_id, racine_bac=chemin_projet(projet), projet=projet,
+                                 confinee=confinee)
     return ContexteExecution(
         conversation_id=conversation_id,
         racine_bac=get_settings().atelier_workspace / conversation_id,
+        confinee=confinee,
     )
 
 

@@ -273,6 +273,7 @@ class _ContexteConstruit:
     messages: list[MessageInference]
     outils_actifs: list[str] | None = None
     projet: str | None = None
+    confinee: bool = False
 
 
 def _preparation(
@@ -290,6 +291,7 @@ def _preparation(
     requete = RequeteGeneration(
         messages=contexte.messages, parametres=parametres, modele_id=modele_id,
         conversation_id=conversation_id, outils_actifs=contexte.outils_actifs, projet=contexte.projet,
+        confinee=contexte.confinee,
     )
     return PreparationGeneration(
         conversation_id=conversation_id,
@@ -349,7 +351,8 @@ def _construire_contexte(
         # ValidationError remontée en 500 depuis la couche HTTP.
         raise BrancheInvalide("Aucun contenu exploitable en amont de ce point.")
     return _ContexteConstruit(entete=entete, ancres=ancres, messages=messages,
-                              outils_actifs=reglages.outils_actifs, projet=reglages.projet)
+                              outils_actifs=reglages.outils_actifs, projet=reglages.projet,
+                              confinee=reglages.confinee)
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:

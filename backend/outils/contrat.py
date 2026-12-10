@@ -105,6 +105,8 @@ class ContexteExecution(BaseModel):
     # pointe sur le dossier du projet, et les fichiers écrits ne sont PAS rattachés à la conversation :
     # une app de cinquante fichiers ne doit pas produire cinquante cartes.
     projet: str | None = None
+    # Session locale confinée (Noctis) : `garde_fous` refuse les sorties réseau avant exécution.
+    confinee: bool = False
 
 
 class EchecOutil(Exception):

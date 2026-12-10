@@ -81,6 +81,8 @@ class RequeteGeneration(BaseModel):
     outils_actifs: list[str] | None = None
     # Projet confié : l'exécution des outils se fait dans son dossier.
     projet: str | None = None
+    # Session locale confinée : la garde réseau des outils s'applique à cette génération.
+    confinee: bool = False
 
 
 class OccupationContexte(BaseModel):

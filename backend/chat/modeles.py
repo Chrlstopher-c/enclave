@@ -97,6 +97,8 @@ class ReglagesConversation(BaseModel):
     # Projet confié à la conversation (dossier de la racine des projets) : le modèle y travaille
     # au lieu de son bac. `None` = conversation ordinaire.
     projet: str | None = None
+    # Session locale confinée (posé par Noctis) : la garde réseau des outils refuse avant exécution.
+    confinee: bool = False
 
 
 class InfoCompaction(BaseModel):
@@ -424,6 +426,12 @@ class OutilDisponible(BaseModel):
     # `None` quand aucun modèle ne l'est : une absence nommée, jamais un zéro — un zéro se lirait
     # comme « cet outil ne coûte rien », alors qu'un outil déclaré occupe la fenêtre à CHAQUE tour.
     tokens_definition: int | None = None
+
+
+class ModeConfinee(BaseModel):
+    """Garde réseau d'une session locale : Noctis la pose avant chaque génération."""
+
+    confinee: bool
 
 
 class SelectionOutils(BaseModel):

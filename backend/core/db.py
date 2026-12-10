@@ -103,6 +103,8 @@ _COLONNES_ADDITIVES: tuple[tuple[str, str, str], ...] = (
     ("chat_reglages", "outils_actifs", "ALTER TABLE chat_reglages ADD COLUMN outils_actifs TEXT"),
     # Projet confié à la conversation (nom d'un dossier de la racine des projets). NULL = aucun.
     ("chat_reglages", "projet", "ALTER TABLE chat_reglages ADD COLUMN projet TEXT"),
+    # Session locale confinée par Noctis (0/1) : la garde réseau de `garde_fous` s'applique à ses outils.
+    ("chat_reglages", "confinee", "ALTER TABLE chat_reglages ADD COLUMN confinee INTEGER NOT NULL DEFAULT 0"),
 )
 
 # Créé après les ALTER : sur une base existante, l'index porterait sur une colonne qui n'existe
