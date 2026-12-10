@@ -19,7 +19,9 @@ import re
 
 from backend.inference.engines_adapters.contrat import MessageChat, separer_raisonnement
 
-_RAISONNEMENT = re.compile(r"<think>.*?(?:</think>|$)", re.DOTALL)
+# Raisonnement ouvert par `<think>` jusqu'à sa fermeture ou la fin du texte ; ou, sans ouverture (le modèle
+# a commencé sa réponse dans le raisonnement), tout ce qui précède un `</think>` orphelin.
+_RAISONNEMENT = re.compile(r"<think>.*?(?:</think>|$)|^(?:(?!<think>).)*?</think>", re.DOTALL)
 
 
 def visible(texte: str) -> str:

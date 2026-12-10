@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS chat_reglages (
     outils_actifs           TEXT,
     projet                  TEXT,
     hybride                 INTEGER NOT NULL DEFAULT 0,
-    profil_id               TEXT
+    profil_id               TEXT,
+    confinee                INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS chat_meta_messages (
@@ -193,6 +194,7 @@ class _LigneReglages(BaseModel):
     projet: str | None = None
     hybride: int = 0
     profil_id: str | None = None
+    confinee: int = 0
 
 
 class _LigneFeuille(BaseModel):
@@ -342,7 +344,8 @@ def _lire_reglages_stockes(conversation_id: str) -> ReglagesConversation:
     """Réglages écrits pour la conversation, ou les valeurs par défaut si aucune ligne n'a été écrite."""
     ligne = fetch_one(
         _LigneReglages,
-        "SELECT prompt_systeme, parametres, historique_max_messages, outils_actifs, projet, hybride, profil_id"
+        "SELECT prompt_systeme, parametres, historique_max_messages, outils_actifs, projet, hybride, profil_id,"
+        " confinee"
         " FROM chat_reglages WHERE conversation_id = ?",
         (conversation_id,),
     )
@@ -356,6 +359,7 @@ def _lire_reglages_stockes(conversation_id: str) -> ReglagesConversation:
         projet=ligne.projet,
         hybride=bool(ligne.hybride),
         profil_id=ligne.profil_id,
+        confinee=bool(ligne.confinee),
     )
 
 
@@ -396,11 +400,12 @@ def ecrire_reglages(conversation_id: str, reglages: ReglagesConversation) -> Reg
     exiger_conversation(conversation_id)
     execute(
         "INSERT INTO chat_reglages (conversation_id, prompt_systeme, parametres,"
-        " historique_max_messages, outils_actifs, projet, hybride, profil_id, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " historique_max_messages, outils_actifs, projet, hybride, profil_id, confinee, maj_le)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(conversation_id) DO UPDATE SET prompt_systeme = excluded.prompt_systeme,"
         " parametres = excluded.parametres, historique_max_messages = excluded.historique_max_messages,"
         " outils_actifs = excluded.outils_actifs, projet = excluded.projet, hybride = excluded.hybride,"
-        " profil_id = excluded.profil_id, maj_le = excluded.maj_le",
+        " profil_id = excluded.profil_id, confinee = excluded.confinee, maj_le = excluded.maj_le",
         (
             conversation_id,
             reglages.prompt_systeme,
@@ -410,6 +415,7 @@ def ecrire_reglages(conversation_id: str, reglages: ReglagesConversation) -> Reg
             reglages.projet,
             int(reglages.hybride),
             reglages.profil_id,
+            int(reglages.confinee),
             maintenant(),
         ),
     )

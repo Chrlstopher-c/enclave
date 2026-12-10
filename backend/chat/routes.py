@@ -43,6 +43,7 @@ from backend.chat.modeles import (
     MajReglages,
     ModeHybride,
     MessageChat,
+    ModeConfinee,
     ReglagesConversation,
     ResumeConversation,
     OutilDisponible,
@@ -208,6 +209,23 @@ async def modifier_outils(conversation_id: str, corps: SelectionOutils) -> Selec
     ecrits = depot.ecrire_reglages(
         conversation_id, actuels.model_copy(update={"outils_actifs": corps.outils_actifs, "profil_id": None}))
     return SelectionOutils(outils_actifs=ecrits.outils_actifs)
+
+
+@routeur.get("/conversations/{conversation_id}/confinee", response_model=ModeConfinee)
+@_traduire_erreurs
+async def lire_confinee(conversation_id: str) -> ModeConfinee:
+    """Garde réseau de la session locale (posée par Noctis)."""
+    depot.exiger_conversation(conversation_id)
+    return ModeConfinee(confinee=depot.lire_reglages(conversation_id).confinee)
+
+
+@routeur.patch("/conversations/{conversation_id}/confinee", response_model=ModeConfinee)
+@_traduire_erreurs
+async def modifier_confinee(conversation_id: str, corps: ModeConfinee) -> ModeConfinee:
+    """Active ou coupe la garde réseau ; pris en compte dès l'outil suivant."""
+    actuels = depot.lire_reglages(conversation_id)
+    ecrits = depot.ecrire_reglages(conversation_id, actuels.model_copy(update={"confinee": corps.confinee}))
+    return ModeConfinee(confinee=ecrits.confinee)
 
 
 @routeur.get("/conversations/{conversation_id}/flux")

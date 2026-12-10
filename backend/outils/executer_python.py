@@ -197,7 +197,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     except CheminHorsBac as exc:
         return f"Failed: {exc}"
     try:
-        verifier_code_python(code, chemin_dans_atelier(contexte.racine_bac))
+        verifier_code_python(code, chemin_dans_atelier(contexte.racine_bac), confine=contexte.confinee)
     except CommandeRefusee as exc:
         raise EchecOutil(str(exc)) from exc
 

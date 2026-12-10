@@ -56,6 +56,20 @@ _REGLES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 _DRAPEAUX_RECURSIFS = re.compile(r"^-[a-zA-Z]*[rR][a-zA-Z]*$|^--recursive$")
 _CIBLES_INTERDITES = frozenset({"/", "/*", "~", "~/", "$HOME", "${HOME}", ".", "./", "*", "./*", ".*", ".."})
 _CHEMIN_PYTHON = re.compile(r"""["'](/(?:projets|workspace)(?:/[^"']*)?)["']""")
+# Session locale confinée (Noctis) : mêmes sorties réseau que la garde de Noctis (`confinement-commande.ts`).
+_SORTANT_CONFINE = re.compile(
+    r"(?:^|[;&|(`])\s*(?:ssh|scp|sftp|rsync|curl|wget|nc|ncat|telnet|ftp|docker|kubectl|sudo"
+    r"|git\s+(?:push|remote\s+add))\b"
+)
+# Tout import réseau est refusé en session confinée, même sans `curl` ni `ssh` dans le code.
+_IMPORT_RESEAU = re.compile(r"\b(?:import|from)\s+(?:socket|requests|urllib|http\.client|httpx|aiohttp)\b")
+# `subprocess` n'est un canal réseau que s'il lance curl, wget ou ssh.
+_IMPORT_PROCESSUS = re.compile(r"\b(?:import|from)\s+subprocess\b")
+_MOT_RESEAU_PYTHON = re.compile(r"\b(?:ssh|curl|wget)\b")
+RAISON_RESEAU = ("commande réseau ou distante interdite dans une session locale ; pour le web, utilise "
+                 "web_search ou web_fetch")
+RAISON_RESEAU_PYTHON = ("code réseau ou distant interdit dans une session locale ; pour le web, utilise "
+                        "web_search ou web_fetch")
 
 
 class CommandeRefusee(Exception):
@@ -140,11 +154,16 @@ def _programme(segment: list[str]) -> tuple[str, list[str]]:
     return posixpath.basename(segment[i]), segment[i + 1:]
 
 
-def verifier_commande(commande: str, racine: str) -> None:
-    """Lève `CommandeRefusee` si `commande`, lancée dans `racine` (chemin vu de l'atelier), enfreint un garde-fou."""
+def verifier_commande(commande: str, racine: str, confine: bool = False) -> None:
+    """Lève `CommandeRefusee` si `commande`, lancée dans `racine` (chemin vu de l'atelier), enfreint un garde-fou.
+
+    `confine` : session locale confinée, les sorties réseau sont refusées aussi.
+    """
     for motif, raison in _REGLES:
         if motif.search(commande):
             raise CommandeRefusee(f"Refused by the harness: {raison}.")
+    if confine and _SORTANT_CONFINE.search(commande):
+        raise CommandeRefusee(f"Refused by the harness: {RAISON_RESEAU}.")
     cwd = racine
     if DOSSIER_RESERVE in commande and re.search(r">|\btee\b", commande):
         raise CommandeRefusee(MESSAGE_RESERVE)
@@ -158,10 +177,20 @@ def verifier_commande(commande: str, racine: str) -> None:
             _verifier_destruction(programme, args, cwd, racine)
 
 
-def verifier_code_python(code: str, racine: str) -> None:
-    """Version allégée pour du Python : chemins littéraux vers un dossier partagé, dossier réservé."""
+def _reseau_python(code: str) -> bool:
+    """Vrai si `code` importe un module réseau, ou lance un programme réseau via `subprocess`."""
+    return bool(_IMPORT_RESEAU.search(code)) or bool(_IMPORT_PROCESSUS.search(code) and _MOT_RESEAU_PYTHON.search(code))
+
+
+def verifier_code_python(code: str, racine: str, confine: bool = False) -> None:
+    """Version allégée pour du Python : chemins littéraux vers un dossier partagé, dossier réservé.
+
+    `confine` : session locale confinée, tout import réseau est refusé.
+    """
     if DOSSIER_RESERVE in code:
         raise CommandeRefusee(MESSAGE_RESERVE)
+    if confine and _reseau_python(code):
+        raise CommandeRefusee(f"Refused by the harness: {RAISON_RESEAU_PYTHON}.")
     for chemin in _CHEMIN_PYTHON.findall(code):
         if not _dedans(posixpath.normpath(chemin), racine):
             raise CommandeRefusee(_hors_dossier(chemin, racine))

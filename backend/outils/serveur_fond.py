@@ -73,7 +73,7 @@ def _charge(arguments: dict[str, Any], contexte: ContexteExecution, action: str)
         if not commande:
             raise EchecOutil("Missing `commande` for action `start`.")
         try:
-            verifier_commande(commande, chemin_dans_atelier(contexte.racine_bac))
+            verifier_commande(commande, chemin_dans_atelier(contexte.racine_bac), confine=contexte.confinee)
         except CommandeRefusee as exc:
             raise EchecOutil(str(exc)) from exc
         charge["commande"] = commande

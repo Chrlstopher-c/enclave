@@ -93,7 +93,7 @@ def _delai(arguments: dict[str, Any]) -> int:
 def _controler(commande: str, contexte: ContexteExecution) -> None:
     """Garde-fous, puis mode hybride (pas de code écrit par le shell) : lève `EchecOutil` si refusé."""
     try:
-        verifier_commande(commande, chemin_dans_atelier(contexte.racine_bac))
+        verifier_commande(commande, chemin_dans_atelier(contexte.racine_bac), confine=contexte.confinee)
     except CommandeRefusee as exc:
         logger.warning("executer_commande refusée par les garde-fous : {}", exc)
         raise EchecOutil(str(exc)) from exc

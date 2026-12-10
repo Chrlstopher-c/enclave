@@ -103,6 +103,8 @@ class ReglagesConversation(BaseModel):
     # Profil lié (`backend/chat/profils.py`) : style, outils et réglages du modèle suivent ce profil. `None` = réglages
     # propres à la conversation.
     profil_id: str | None = None
+    # Session locale confinée (posé par Noctis) : la garde réseau des outils refuse avant exécution.
+    confinee: bool = False
 
 
 class ModeHybride(BaseModel):
@@ -442,6 +444,12 @@ class OutilDisponible(BaseModel):
     # `None` quand aucun modèle ne l'est : une absence nommée, jamais un zéro — un zéro se lirait
     # comme « cet outil ne coûte rien », alors qu'un outil déclaré occupe la fenêtre à CHAQUE tour.
     tokens_definition: int | None = None
+
+
+class ModeConfinee(BaseModel):
+    """Garde réseau d'une session locale : Noctis la pose avant chaque génération."""
+
+    confinee: bool
 
 
 class SelectionOutils(BaseModel):

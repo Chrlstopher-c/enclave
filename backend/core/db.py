@@ -107,6 +107,8 @@ _COLONNES_ADDITIVES: tuple[tuple[str, str, str], ...] = (
     ("chat_reglages", "hybride", "ALTER TABLE chat_reglages ADD COLUMN hybride INTEGER NOT NULL DEFAULT 0"),
     # Profil lié à la conversation (`chat_profils.id`). NULL = réglages propres.
     ("chat_reglages", "profil_id", "ALTER TABLE chat_reglages ADD COLUMN profil_id TEXT"),
+    # Session locale confinée par Noctis (0/1) : la garde réseau de `garde_fous` s'applique à ses outils.
+    ("chat_reglages", "confinee", "ALTER TABLE chat_reglages ADD COLUMN confinee INTEGER NOT NULL DEFAULT 0"),
 )
 
 # Créé après les ALTER : sur une base existante, l'index porterait sur une colonne qui n'existe

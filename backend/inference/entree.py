@@ -116,13 +116,14 @@ def contexte_execution(requete: object) -> ContexteExecution:
     if not conversation_id:
         raise ValueError("RequeteGeneration sans conversation_id : contrat du port violé.")
     projet = getattr(requete, "projet", None)
+    confinee = bool(getattr(requete, "confinee", False))
     if projet:
         from backend.projets import chemin_projet
 
         return ContexteExecution(conversation_id=conversation_id, racine_bac=chemin_projet(projet), projet=projet,
-                        hybride=bool(getattr(requete, "hybride", False)))
+                                 hybride=bool(getattr(requete, "hybride", False)), confinee=confinee)
     racine = get_settings().atelier_workspace / conversation_id
-    return ContexteExecution(conversation_id=conversation_id, racine_bac=racine)
+    return ContexteExecution(conversation_id=conversation_id, racine_bac=racine, confinee=confinee)
 
 
 def socle_outils_json(hybride: bool = False, conversation_id: str | None = None) -> str:

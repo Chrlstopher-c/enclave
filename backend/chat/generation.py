@@ -275,6 +275,7 @@ class _ContexteConstruit:
     outils_actifs: list[str] | None = None
     projet: str | None = None
     hybride: bool = False
+    confinee: bool = False
 
 
 def _preparation(
@@ -292,7 +293,7 @@ def _preparation(
     requete = RequeteGeneration(
         messages=contexte.messages, parametres=parametres, modele_id=modele_id,
         conversation_id=conversation_id, outils_actifs=contexte.outils_actifs, projet=contexte.projet,
-        hybride=contexte.hybride,
+        hybride=contexte.hybride, confinee=contexte.confinee,
     )
     return PreparationGeneration(
         conversation_id=conversation_id,
@@ -353,7 +354,7 @@ def _construire_contexte(
         raise BrancheInvalide("Aucun contenu exploitable en amont de ce point.")
     return _ContexteConstruit(entete=entete, ancres=ancres, messages=messages,
                               outils_actifs=outils_de_generation(reglages), projet=reglages.projet,
-                              hybride=reglages.hybride)
+                              hybride=reglages.hybride, confinee=reglages.confinee)
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:

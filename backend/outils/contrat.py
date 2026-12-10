@@ -125,6 +125,8 @@ class ContexteExecution(BaseModel):
     projet: str | None = None
     # Mode hybride choisi pour la conversation (projet seulement) : `mode_hybride` verrouille alors l'écriture.
     hybride: bool = False
+    # Session locale confinée (Noctis) : `garde_fous` refuse les sorties réseau avant exécution.
+    confinee: bool = False
 
 
 class EchecOutil(Exception):

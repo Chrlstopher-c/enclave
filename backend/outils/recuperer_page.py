@@ -161,7 +161,7 @@ def _rendre(url: str, genre: str, brut: str) -> str:
     if genre and "html" not in genre and not genre.startswith("text/"):
         raise EchecOutil(
             f"FETCH UNUSABLE — {url} is a {genre.split(';')[0]} file, not a web page: this tool reads text only. "
-            "Download it with `executer_commande` (curl -sLo file URL) and inspect it there if you need it.")
+            "This tool cannot read it: tell the user, or look for a text version with `web_search`.")
     texte = _texte_lisible(brut)
     if not texte:
         raise EchecOutil(

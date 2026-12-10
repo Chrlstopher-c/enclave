@@ -83,6 +83,8 @@ class RequeteGeneration(BaseModel):
     projet: str | None = None
     # Mode hybride de la conversation : verrou d'écriture du modèle local, code confié à Haiku.
     hybride: bool = False
+    # Session locale confinée : la garde réseau des outils s'applique à cette génération.
+    confinee: bool = False
 
 
 class OccupationContexte(BaseModel):
