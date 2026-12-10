@@ -21,7 +21,12 @@ export interface ArtefactPresente {
   readonly origine: OrigineArtefact;
 }
 
-const NOM_OUTIL = 'presenter_fichier';
+/* Nom interne, puis nom public anglais (`backend/outils/noms_publics.py`) si l'annonce passe un jour en anglais. */
+const NOMS_OUTIL = ['presenter_fichier', 'show_file'];
+
+function annonce(entree: string, noms: readonly string[]): boolean {
+  return noms.some((nom) => entree.startsWith(`${nom}(`));
+}
 
 function estForme(valeur: unknown): valeur is ArtefactPresente {
   if (typeof valeur !== 'object' || valeur === null) {
@@ -44,7 +49,7 @@ function estForme(valeur: unknown): valeur is ArtefactPresente {
  * retomber sur le rendu générique le temps que le tour se termine.
  */
 export function artefactDepuisAppel(appel: AppelOutil): ArtefactPresente | null {
-  if (!appel.entree.startsWith(`${NOM_OUTIL}(`) || !appel.termine) {
+  if (!annonce(appel.entree, NOMS_OUTIL) || !appel.termine) {
     return null;
   }
   try {
@@ -93,7 +98,7 @@ export interface VersionArtefact {
   readonly taille_octets: number;
 }
 
-const NOM_OUTIL_CREATION = 'creer_artefact';
+const NOMS_OUTIL_CREATION = ['creer_artefact', 'create_artifact'];
 
 function typeConnu(valeur: unknown): TypeArtefact | 'inconnu' {
   return (TYPES_ARTEFACT as readonly string[]).includes(valeur as string) ? (valeur as TypeArtefact) : 'inconnu';
@@ -109,10 +114,13 @@ function versionDepuisJson(valeur: unknown): VersionArtefact | null {
     return null;
   }
   const objet = valeur as Record<string, unknown>;
+  // `title` / `language` : sortie d'outil passée en anglais (1.2) ; l'historique garde `titre` / `langage`.
+  const titre = objet['titre'] ?? objet['title'];
+  const langage = objet['langage'] ?? objet['language'];
   const identite =
     typeof objet['artefact_id'] === 'string' &&
     typeof objet['fichier_id'] === 'string' &&
-    typeof objet['titre'] === 'string' &&
+    typeof titre === 'string' &&
     typeof objet['version'] === 'number' &&
     Number.isInteger(objet['version']) &&
     (objet['version'] as number) >= 1 &&
@@ -123,9 +131,9 @@ function versionDepuisJson(valeur: unknown): VersionArtefact | null {
   return {
     artefact_id: objet['artefact_id'] as string,
     version: objet['version'] as number,
-    titre: objet['titre'] as string,
+    titre: titre as string,
     type: typeConnu(objet['type']),
-    langage: typeof objet['langage'] === 'string' ? objet['langage'] : null,
+    langage: typeof langage === 'string' ? langage : null,
     fichier_id: objet['fichier_id'] as string,
     taille_octets: objet['taille_octets'] as number,
   };
@@ -137,7 +145,7 @@ function versionDepuisJson(valeur: unknown): VersionArtefact | null {
  * comme pour `presenter_fichier`.
  */
 export function versionDepuisAppel(appel: AppelOutil): VersionArtefact | null {
-  if (!appel.entree.startsWith(`${NOM_OUTIL_CREATION}(`) || !appel.termine) {
+  if (!annonce(appel.entree, NOMS_OUTIL_CREATION) || !appel.termine) {
     return null;
   }
   try {

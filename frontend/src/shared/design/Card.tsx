@@ -15,15 +15,15 @@ export interface CardProps {
 }
 
 const LEVEL: Record<CardLevel, string> = {
-  surface: 'bg-surface border border-border',
-  raised: 'bg-surface-2 border border-border',
-  overlay: 'bg-overlay border border-border-strong shadow-2',
+  surface: 'bg-bg border border-border shadow-1',
+  raised: 'bg-surface border border-border',
+  overlay: 'bg-overlay border border-border-strong shadow-3',
 };
 
 const PADDING: Record<NonNullable<CardProps['padding']>, string> = {
   none: '',
   sm: 'p-3',
-  md: 'p-4',
+  md: 'p-4 lg:p-5',
 };
 
 export function Card({
@@ -35,10 +35,10 @@ export function Card({
   children,
 }: CardProps): ReactElement {
   return (
-    <section className={cn('rounded-md', LEVEL[level], PADDING[padding], className)}>
+    <section className={cn('rounded-lg', LEVEL[level], PADDING[padding], className)}>
       {(title !== undefined || actions !== undefined) && (
         <header className="mb-3 flex items-center justify-between gap-2">
-          {title !== undefined && <h2 className="text-md font-semibold text-text">{title}</h2>}
+          {title !== undefined && <h2 className="text-md font-semibold tracking-tight text-text">{title}</h2>}
           {actions}
         </header>
       )}

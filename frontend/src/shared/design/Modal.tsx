@@ -123,8 +123,8 @@ function PanelHeader({
   onClose,
 }: PanelHeaderProps): ReactElement {
   return (
-    <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2 lg:py-3">
-      <h2 className="min-w-0 truncate text-md font-semibold text-text">{title}</h2>
+    <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-2 lg:py-3.5">
+      <h2 className="min-w-0 truncate text-md font-semibold tracking-tight text-text">{title}</h2>
       <div className="flex shrink-0 items-center gap-1">
         {actionsEntete}
         {expansible && <BoutonAgrandir agrandi={agrandi} onBasculer={onBasculerAgrandi} />}
@@ -170,7 +170,7 @@ function ModalPanel({
       animate="visible"
       exit="exit"
       className={cn(
-        'relative flex flex-col rounded-lg border border-border-strong bg-overlay shadow-3',
+        'relative flex flex-col overflow-hidden rounded-xl border border-border-strong bg-overlay shadow-3',
         // `min-w-0` est indispensable, pas décoratif : ce panneau est un élément flex, et un
         // élément flex a `min-width: auto` — sa largeur minimale est celle de son CONTENU. Sans
         // lui, un artefact de code à lignes longues élargissait le panneau au-delà de l'écran, et
@@ -196,9 +196,9 @@ function ModalPanel({
       />
       {/* `min-w-0` pour la même raison que sur le panneau : sans lui, ce corps réclame la largeur
           de son contenu et repousse le panneau, quel que soit le plafond posé au-dessus. */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4">{children}</div>
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5">{children}</div>
       {footer !== undefined && (
-        <footer className="flex shrink-0 justify-end gap-2 border-t border-border px-4 py-3">{footer}</footer>
+        <footer className="flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-5 py-3">{footer}</footer>
       )}
     </motion.div>
   );
@@ -233,7 +233,7 @@ export function Modal({
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="absolute inset-0 bg-scrim"
+            className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
             aria-hidden="true"
           />
           <ModalPanel

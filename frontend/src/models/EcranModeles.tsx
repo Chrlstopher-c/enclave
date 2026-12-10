@@ -8,6 +8,7 @@ import { ModelesLocaux } from './locaux/ModelesLocaux';
 import { useModelesLocaux, type EtatModelesLocaux } from './locaux/useModelesLocaux';
 import { ModaleTelechargement } from './recherche/ModaleTelechargement';
 import { PanneauDecouverte } from './recherche/PanneauDecouverte';
+import { PlansEprouves } from './plans/PlansEprouves';
 import { CarteStrata } from './strata/CarteStrata';
 import { useRecherche, type EtatRecherche } from './recherche/useRecherche';
 import { Telechargements } from './telechargements/Telechargements';
@@ -40,8 +41,8 @@ function EnTete({ budget }: { budget: BudgetMemoire }): ReactElement {
   return (
     <header className="mb-4 flex flex-wrap items-end justify-between gap-2 lg:mb-6 lg:gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-text">Modèles</h1>
-        <p className="mt-1 text-xs text-text-2">
+        <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-text lg:text-[30px]">Modèles</h1>
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-text-2">
           Ce que le Hub annonce, confronté à ce que cette machine peut réellement tenir.
         </p>
       </div>
@@ -68,7 +69,8 @@ function Onglets({
   // Trois onglets tiennent à 390 px, mais un libellé plus long ne doit jamais pousser la page :
   // le ruban défile dans son propre conteneur plutôt que d'élargir le corps.
   return (
-    <div role="tablist" className="flex max-w-full items-center gap-1 overflow-x-auto">
+    <div role="tablist"
+      className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[9px] border border-border bg-surface p-[3px]">
       {entrees.map((entree) => (
         <button
           key={entree.cle}
@@ -77,9 +79,9 @@ function Onglets({
           aria-selected={actif === entree.cle}
           onClick={(): void => onChoisir(entree.cle)}
           className={cn(
-            'shrink-0 rounded-sm px-3 text-sm font-medium transition-colors duration-fast ease-out',
-            'min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:h-8',
-            actif === entree.cle ? 'bg-surface-2 text-text' : 'text-text-2 hover:text-text',
+            'shrink-0 rounded-md px-3 text-sm transition-[background-color,color,box-shadow] duration-fast ease-out',
+            'min-h-[40px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:h-7',
+            actif === entree.cle ? 'bg-bg text-text shadow-1' : 'text-text-3 hover:text-text',
           )}
         >
           {entree.libelle}
@@ -199,8 +201,9 @@ export function EcranModeles({ onCharger }: EcranModelesProps): ReactElement {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-5 lg:px-6 lg:py-8">
+    <div className="eh-entre mx-auto max-w-6xl px-4 py-5 lg:px-6 lg:py-9">
       <EnTete budget={budget} />
+      <PlansEprouves />
       <BarreOnglets onglet={onglet} locaux={locaux} actifs={transferts.actifs} onChoisir={setOnglet} />
       <Panneau
         onglet={onglet}

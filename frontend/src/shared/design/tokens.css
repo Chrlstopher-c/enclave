@@ -5,43 +5,46 @@
  */
 
 :root {
-  /* ---- Surfaces — l'élévation vient de la teinte, pas de l'ombre ---- */
-  --bg:        #0e0e11;
-  --surface:   #16161a;
-  --surface-2: #1d1d23;
-  --overlay:   #24242c;
+  /* ---- Surfaces — direction Vercel (2026-11-13) : noir profond, filets fins, l'ombre seulement pour flotter ---- */
+  --bg:        #0a0a0a;
+  --surface:   #111111;
+  --surface-2: #1a1a1a;
+  --overlay:   #0f0f0f;
 
-  --border:        rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border:        #1f1f1f;
+  --border-strong: #2e2e2e;
 
   /* ---- Texte ---- */
-  --text:   #ececf1;
-  --text-2: #9494a6;
-  --text-3: #5c5c6b;
+  --text:   #ededed;
+  --text-2: #b4b4b4;
+  --text-3: #8f8f8f;
 
-  /* ---- Accent : action possible, activité en cours ---- */
-  --accent:       #8a7aff;
-  --accent-hover: #a396ff;
-  --accent-soft:  rgba(138, 122, 255, 0.14);
+  /* ---- Inverse : le bouton principal, noir sur blanc ou blanc sur noir ---- */
+  --inverse:    #ededed;
+  --on-inverse: #0a0a0a;
+
+  /* ---- Accent : activité en cours, élément actif ---- */
+  --accent:       #52a8ff;
+  --accent-hover: #7cbcff;
+  --accent-soft:  #0a1d33;
   --on-accent:    #ffffff;
-  --ring:         rgba(138, 122, 255, 0.45);
+  --ring:         rgba(82, 168, 255, 0.45);
 
   /* ---- États : sain / compromis (récupérable) / limite (fatal) ---- */
-  --ok:            #4cc38a;
-  --ok-soft:       rgba(76, 195, 138, 0.14);
-  --caution:       #e5b454;
-  --caution-soft:  rgba(229, 180, 84, 0.14);
-  --critical:      #e5644e;
-  --critical-soft: rgba(229, 100, 78, 0.14);
+  --ok:            #45dc7c;
+  --ok-soft:       #0b2616;
+  --caution:       #f5a623;
+  --caution-soft:  #2a1c06;
+  --critical:      #ff6166;
+  --critical-soft: #2c0b0e;
 
-  /* ---- Mémoire : le vocabulaire du plan de chargement ----
-     RAM en sable : enfant de la famille caution — l'offload EST le compromis. */
-  --mem-vram:      #56b3f5;
-  --mem-vram-soft: rgba(86, 179, 245, 0.16);
-  --mem-ram:       #c19a5e;
-  --mem-ram-soft:  rgba(193, 154, 94, 0.16);
-  --mem-kv:        #c973d6;
-  --mem-kv-soft:   rgba(201, 115, 214, 0.16);
+  /* ---- Mémoire : le vocabulaire du plan de chargement ---- */
+  --mem-vram:      #52a8ff;
+  --mem-vram-soft: rgba(82, 168, 255, 0.16);
+  --mem-ram:       #f5a623;
+  --mem-ram-soft:  rgba(245, 166, 35, 0.16);
+  --mem-kv:        #a78bfa;
+  --mem-kv-soft:   rgba(167, 139, 250, 0.16);
 
   /* ---- États d'un modèle — alias, pour que le sens reste central ---- */
   --state-idle:      var(--text-3);
@@ -51,8 +54,8 @@
   --state-fatal:     var(--critical);
 
   /* ---- Typographie ---- */
-  --font-ui:   'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-ui:   'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   --text-2xs: 0.6875rem; /* 11px — annotations, axes */
   --text-xs:  0.75rem;   /* 12px — libellés secondaires */
@@ -69,9 +72,9 @@
   --radius-lg: 12px;
 
   /* ---- Ombres — uniquement pour décoller les couches flottantes ---- */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.6);
 
   /* Voile derrière les modales. */
   --scrim: rgba(0, 0, 0, 0.6);
@@ -85,40 +88,43 @@
 }
 
 [data-theme='light'] {
-  --bg:        #f6f6f8;
-  --surface:   #ffffff;
-  --surface-2: #efeff3;
+  --bg:        #ffffff;
+  --surface:   #fafafa;
+  --surface-2: #f2f2f2;
   --overlay:   #ffffff;
 
-  --border:        rgba(18, 18, 28, 0.1);
-  --border-strong: rgba(18, 18, 28, 0.2);
+  --border:        #ebebeb;
+  --border-strong: #dedede;
 
-  --text:   #1a1a22;
-  --text-2: #5c5c6e;
-  --text-3: #9a9aa8;
+  --text:   #171717;
+  --text-2: #4d4d4d;
+  --text-3: #6b6b6b;
 
-  --accent:       #6a58f0;
-  --accent-hover: #5a48e0;
-  --accent-soft:  rgba(106, 88, 240, 0.12);
-  --ring:         rgba(106, 88, 240, 0.4);
+  --inverse:    #171717;
+  --on-inverse: #ffffff;
 
-  --ok:            #1f9d63;
-  --ok-soft:       rgba(31, 157, 99, 0.12);
-  --caution:       #a97a1a;
-  --caution-soft:  rgba(169, 122, 26, 0.12);
-  --critical:      #cc4632;
-  --critical-soft: rgba(204, 70, 50, 0.12);
+  --accent:       #006bde;
+  --accent-hover: #0058b8;
+  --accent-soft:  #e8f2ff;
+  --ring:         rgba(0, 107, 222, 0.35);
 
-  --mem-vram:      #1f7fd1;
-  --mem-vram-soft: rgba(31, 127, 209, 0.14);
-  --mem-ram:       #8a6a33;
-  --mem-ram-soft:  rgba(138, 106, 51, 0.14);
-  --mem-kv:        #a24fb5;
-  --mem-kv-soft:   rgba(162, 79, 181, 0.14);
+  --ok:            #0f7a3d;
+  --ok-soft:       #e6f6ec;
+  --caution:       #a35200;
+  --caution-soft:  #fff4e5;
+  --critical:      #c4202a;
+  --critical-soft: #fdecec;
 
-  --shadow-1: 0 1px 2px rgba(18, 18, 28, 0.08);
-  --shadow-2: 0 4px 12px rgba(18, 18, 28, 0.1);
-  --shadow-3: 0 12px 32px rgba(18, 18, 28, 0.14);
+  --mem-vram:      #006bde;
+  --mem-vram-soft: rgba(0, 107, 222, 0.12);
+  --mem-ram:       #a35200;
+  --mem-ram-soft:  rgba(163, 82, 0, 0.12);
+  --mem-kv:        #7c3aed;
+  --mem-kv-soft:   rgba(124, 58, 237, 0.12);
 
-  --scrim: rgba(12, 12, 20, 0.4);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-3: 0 1px 2px rgba(0, 0, 0, 0.05), 0 16px 40px rgba(0, 0, 0, 0.1);
+
+  --scrim: rgba(0, 0, 0, 0.3);
 }

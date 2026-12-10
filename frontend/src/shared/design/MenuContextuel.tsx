@@ -116,7 +116,7 @@ function Panneau({ position, entrees, onFermer, ancrageBas, ancre }: PanneauProp
       transition={{ duration: reduit ? 0 : 0.09, ease: 'easeOut' }}
       style={ancrageBas ? undefined : { left: corrigee.x, top: corrigee.y }}
       className={cn(
-        'fixed z-50 rounded-md border border-border bg-surface-2 p-1 shadow-3',
+        'fixed z-50 rounded-xl border border-border-strong bg-overlay p-1.5 shadow-3',
         ancrageBas
           ? 'eh-marge-sure-bas inset-x-2 bottom-2 max-h-[70dvh] overflow-y-auto'
           : 'min-w-[11rem] origin-top-left',
@@ -147,7 +147,7 @@ function Entree({ entree, premiere, onFermer }: EntreeProps): ReactElement {
         onFermer();
       }}
       className={cn(
-        'flex w-full items-center justify-between gap-6 rounded-sm px-2 text-left text-xs',
+        'flex w-full items-center justify-between gap-6 rounded-md px-2.5 text-left text-[13px]',
         // Cible tactile au doigt ; la densité de bureau revient au-dessus du seuil.
         'min-h-[44px] py-2 lg:min-h-0 lg:py-1.5',
         'transition-colors duration-fast ease-out',

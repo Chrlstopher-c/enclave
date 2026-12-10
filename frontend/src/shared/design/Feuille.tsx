@@ -142,7 +142,7 @@ function PanneauFeuille({ onFermer, cote, titre, className, reduit, children }: 
         exit={{ x: reduit ? 0 : depart }}
         transition={{ duration: reduit ? 0 : DUR.slow, ease: EASE_OUT }}
         className={cn(
-          'absolute inset-y-0 flex flex-col border-border bg-surface shadow-3',
+          'absolute inset-y-0 flex flex-col border-border bg-bg shadow-3',
           ANCRAGE[cote],
           className,
         )}

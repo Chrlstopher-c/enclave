@@ -99,7 +99,7 @@ export function Message({ message }: MessageProps): ReactElement {
           la retenue tombe à 92 %, la distinction gauche/droite suffisant à identifier l'auteur. */}
       <div className={cn('min-w-0', utilisateur ? 'max-w-[92%] lg:max-w-[80%]' : 'w-full')}>
         <EnveloppeMessage message={message}>
-          <div className={cn(utilisateur && 'rounded-md bg-surface-2 px-3.5 py-2.5')}>
+          <div className={cn(utilisateur && 'rounded-2xl rounded-br-md border border-border bg-surface-2 px-4 py-2.5')}>
             {utilisateur ? (
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-text">{message.contenu}</p>
             ) : (
@@ -128,7 +128,7 @@ export function MessageEnCours({ texte }: MessageEnCoursProps): ReactElement {
     <article className="w-full">
       {texte === '' ? (
         <p className="text-sm text-text-2">
-          <span className="mr-1.5 inline-block h-2 w-2 animate-eh-pulse rounded-full bg-accent align-middle" />
+          <span className="eh-pouls mr-1.5 inline-block h-2 w-2 rounded-full bg-accent align-middle text-accent" />
           le modèle répond…
         </p>
       ) : (

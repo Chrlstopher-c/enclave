@@ -156,7 +156,7 @@ function Bubble({ side, interactive, children }: BubbleProps): ReactElement {
       exit="exit"
       className={cn(
         'absolute left-1/2 z-50 w-max max-w-[min(16rem,80vw)] -translate-x-1/2',
-        'rounded-sm border border-border-strong bg-overlay px-2 py-1 text-2xs text-text shadow-2',
+        'rounded-md border border-border-strong bg-overlay px-2.5 py-1.5 text-xs text-text shadow-2',
         interactive ? 'pointer-events-auto' : 'pointer-events-none',
         SIDE[side],
       )}

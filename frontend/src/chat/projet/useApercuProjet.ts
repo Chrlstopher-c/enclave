@@ -14,6 +14,8 @@ export interface EtatApercuProjet {
   readonly erreur: string | null;
   readonly chercher: () => void;
   readonly ouvrir: (port: number) => void;
+  /** Pointe l'aperçu sur ce port sans ouvrir d'onglet : pour l'afficher dans l'espace de travail. */
+  readonly pointer: (port: number) => void;
 }
 
 export function useApercuProjet(projet: string | null): EtatApercuProjet {
@@ -49,5 +51,15 @@ export function useApercuProjet(projet: string | null): EtatApercuProjet {
       });
   }, [projet]);
 
-  return { apercu, erreur, chercher, ouvrir };
+  const pointer = useCallback((port: number): void => {
+    if (projet === null) {
+      return;
+    }
+    setErreur(null);
+    pointerApercu(projet, port)
+      .then(setApercu)
+      .catch((cause: unknown): void => setErreur(messageErreur(cause)));
+  }, [projet]);
+
+  return { apercu, erreur, chercher, ouvrir, pointer };
 }

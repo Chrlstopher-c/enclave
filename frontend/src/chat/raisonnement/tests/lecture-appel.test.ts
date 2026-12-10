@@ -28,7 +28,7 @@ function verifier(nom: string, obtenu: unknown, attendu: unknown): void {
 {
   const texte = '<entree>recherche_web(requete : prix RTX 5090 France)</entree><sortie>1. LDLC — 2 199 €</sortie>';
   const appel = lireAppel(`${texte}`, false);
-  verifier('outil connu — libellé', appel?.libelle, 'Recherche web');
+  verifier('outil connu — libellé', appel?.libelle, 'Chercher sur le web');
   verifier('outil connu — cible', appel?.cible, 'prix RTX 5090 France');
   verifier('outil connu — état', appel?.etat, 'termine');
   verifier('outil connu — icône', appel?.icone, 'loupe');

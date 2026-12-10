@@ -20,3 +20,13 @@ export { PanneauReglages, type PanneauReglagesProps } from './PanneauReglages';
 export { PlafondReponseRapide, type PlafondReponseRapideProps } from './PlafondReponseRapide';
 export type { MajParametres, MajReglages, Reglages } from './contrat';
 export { useReglagesConversation, type EtatEnregistrement, type PilotageReglages } from './useReglagesConversation';
+/* Champs et définitions réutilisés par l'éditeur de profils (`chat/profils`). */
+export { ChampCurseur, ChampEntier, ChampTexte } from './Champs';
+export {
+  MIN_P,
+  PENALITE_PRESENCE,
+  PENALITE_REPETITION,
+  TEMPERATURE,
+  TOP_K,
+  TOP_P,
+} from './definitions';

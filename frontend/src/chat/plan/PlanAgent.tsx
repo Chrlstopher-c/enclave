@@ -12,17 +12,22 @@ import type { TacheAgent } from '../api/contrats';
  * après : le dernier plan reçu tient jusqu'au changement de conversation.
  */
 
+const A_FAIRE = { marque: '○', tone: 'neutral', libelle: 'à faire' } as const;
+const EN_COURS = { marque: '◐', tone: 'accent', libelle: 'en cours' } as const;
+const FAIT = { marque: '✓', tone: 'ok', libelle: 'fait' } as const;
+const BLOQUE = { marque: '!', tone: 'caution', libelle: 'bloqué' } as const;
+const ABANDONNE = { marque: '–', tone: 'neutral', libelle: 'abandonné' } as const;
+
 const ETATS: Record<TacheAgent['etat'], { marque: string; tone: Tone; libelle: string }> = {
-  a_faire: { marque: '○', tone: 'neutral', libelle: 'à faire' },
-  en_cours: { marque: '◐', tone: 'accent', libelle: 'en cours' },
-  fait: { marque: '✓', tone: 'ok', libelle: 'fait' },
-  bloque: { marque: '!', tone: 'caution', libelle: 'bloqué' },
-  abandonne: { marque: '–', tone: 'neutral', libelle: 'abandonné' },
+  todo: A_FAIRE, in_progress: EN_COURS, done: FAIT, blocked: BLOQUE, abandoned: ABANDONNE,
+  a_faire: A_FAIRE, en_cours: EN_COURS, fait: FAIT, bloque: BLOQUE, abandonne: ABANDONNE,
 };
+
+const est = (etat: TacheAgent['etat'], ...valeurs: TacheAgent['etat'][]): boolean => valeurs.includes(etat);
 
 function LigneTache({ tache }: { tache: TacheAgent }): ReactElement {
   const etat = ETATS[tache.etat];
-  const signale = tache.etat === 'en_cours' || tache.etat === 'bloque';
+  const signale = est(tache.etat, 'in_progress', 'en_cours', 'blocked', 'bloque');
   return (
     <motion.li layout className="flex min-w-0 items-start gap-2">
       <span
@@ -35,16 +40,16 @@ function LigneTache({ tache }: { tache: TacheAgent }): ReactElement {
       <span
         className={cn(
           'min-w-0 flex-1 text-xs leading-relaxed',
-          tache.etat === 'fait' && 'text-text-3',
-          tache.etat === 'abandonne' && 'text-text-3 line-through',
-          tache.etat === 'en_cours' && 'font-medium text-text',
-          (tache.etat === 'a_faire' || tache.etat === 'bloque') && 'text-text-2',
+          est(tache.etat, 'done', 'fait') && 'text-text-3',
+          est(tache.etat, 'abandoned', 'abandonne') && 'text-text-3 line-through',
+          est(tache.etat, 'in_progress', 'en_cours') && 'font-medium text-text',
+          est(tache.etat, 'todo', 'a_faire', 'blocked', 'bloque') && 'text-text-2',
         )}
       >
         {tache.titre}
       </span>
       {signale && (
-        <Badge tone={etat.tone} dot={tache.etat === 'en_cours'} pulse={tache.etat === 'en_cours'}>
+        <Badge tone={etat.tone} dot={est(tache.etat, 'in_progress', 'en_cours')} pulse={est(tache.etat, 'in_progress', 'en_cours')}>
           {etat.libelle}
         </Badge>
       )}
@@ -60,7 +65,7 @@ export function PlanAgent({ taches }: PlanAgentProps): ReactElement | null {
   if (taches === null || taches.length === 0) {
     return null;
   }
-  const faites = taches.filter((tache) => tache.etat === 'fait').length;
+  const faites = taches.filter((tache) => est(tache.etat, 'done', 'fait')).length;
   return (
     <Card title="Plan de l'agent" padding="sm">
       <div className="min-w-0 space-y-3">

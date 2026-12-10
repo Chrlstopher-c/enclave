@@ -60,8 +60,9 @@ const PLACEHOLDER = 'Écrire un message, ou / pour les commandes…';
  * visibles. Au-dessus du seuil, `lg:flex-nowrap` restaure la rangée unique.
  */
 const CLASSE_CADRE =
-  'flex flex-wrap items-end gap-1 rounded-md border border-border bg-surface px-2 py-1.5 ' +
-  'focus-within:border-border-strong lg:flex-nowrap lg:gap-2 lg:px-3 lg:py-2';
+  'flex flex-wrap items-end gap-1 rounded-xl border border-border-strong bg-bg px-2 py-1.5 shadow-2 ' +
+  'transition-[border-color,box-shadow] duration-base focus-within:border-text-3 ' +
+  'focus-within:shadow-[0_0_0_4px_var(--ring),var(--shadow-2)] lg:flex-nowrap lg:gap-2 lg:px-2.5 lg:py-2';
 
 /* `py-2.5` au doigt : la zone de saisie elle-même doit faire 44 px de haut à une ligne.
    `order-first basis-full` la place seule sur la première ligne tant qu'on est sous le seuil. */
@@ -129,10 +130,21 @@ function BoutonEnvoi({
       </>
     );
   }
+  return libelle !== 'Envoyer' ? (
+    <Button variant="primary" size="sm" onClick={onEnvoyer} disabled={!envoyable}>{libelle}</Button>
+  ) : <BoutonFleche envoyable={envoyable} onEnvoyer={onEnvoyer} />;
+}
+
+function BoutonFleche({ envoyable, onEnvoyer }: { envoyable: boolean; onEnvoyer: () => void }): ReactElement {
   return (
-    <Button variant="primary" size="sm" onClick={onEnvoyer} disabled={!envoyable}>
-      {libelle}
-    </Button>
+    <button type="button" onClick={onEnvoyer} disabled={!envoyable} aria-label="Envoyer" title="Envoyer (Entrée)"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[9px] bg-inverse text-on-inverse
+        transition-[opacity,transform] duration-fast hover:opacity-90 active:scale-95 disabled:opacity-30 lg:h-8 lg:w-8">
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
+        <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
+          strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 
@@ -381,7 +393,7 @@ export function Composeur(props: ComposeurProps): ReactElement {
   });
   return (
     <div
-      className="eh-marge-sure-bas shrink-0 border-t border-border px-3 py-3 lg:px-6 lg:py-4"
+      className="eh-marge-sure-bas shrink-0 px-3 pb-3 pt-1 lg:px-6 lg:pb-4"
       onDragOver={(evenement) => evenement.preventDefault()}
       onDrop={gestes.surDepot}
     >
@@ -407,8 +419,10 @@ export function Composeur(props: ComposeurProps): ReactElement {
 }
 
 function Empechement({ texte }: { texte: string }): ReactElement | null {
-  if (texte === '') {
-    return null;
-  }
-  return <p className="mx-auto mt-1.5 max-w-3xl text-2xs text-text-3">{texte}</p>;
+  // Sans empêchement, la ligne rappelle les gestes : la place est déjà réservée, autant qu'elle serve.
+  return (
+    <p className="mx-auto mt-2 max-w-3xl text-center text-2xs text-text-3">
+      {texte === '' ? 'Entrée pour envoyer · Maj+Entrée pour aller à la ligne · / pour les commandes' : texte}
+    </p>
+  );
 }

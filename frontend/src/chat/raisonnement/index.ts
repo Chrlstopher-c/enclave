@@ -9,3 +9,5 @@
 
 export { ReponseModele, type ReponseModeleProps } from './ReponseModele';
 export { segmenterReponse, type ReponseSegmentee, type SegmentRaisonnement } from './extraction';
+export { journalCommandes, type CommandeJournal } from './journal-commandes';
+export { oublierCommandeVivante, recevoirSortieCommande } from './commande-direct';

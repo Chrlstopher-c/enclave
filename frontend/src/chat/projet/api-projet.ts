@@ -6,6 +6,8 @@
  *   POST  /projets/{nom}/instantanes/{sha}/restaurer
  *   GET   /chat/conversations/{id}/projet            -> { projet: string | null }
  *   PATCH /chat/conversations/{id}/projet            <- { projet: string | null }
+ *   GET   /chat/conversations/{id}/hybride           -> { hybride: boolean }
+ *   PATCH /chat/conversations/{id}/hybride           <- { hybride: boolean }
  *   GET   /projets/{nom}/apercu                      -> EtatApercu
  *   POST  /projets/{nom}/apercu                      <- { port }
  *   GET   /projets/{nom}/arbre                       -> ArbreProjet
@@ -110,6 +112,18 @@ export async function lireProjetConversation(conversationId: string, signal?: Ab
 export async function lierProjet(conversationId: string, projet: string | null): Promise<string | null> {
   const liaison = await patchJson<Liaison>(`/chat/conversations/${conversationId}/projet`, { projet });
   return liaison.projet;
+}
+
+interface ModeHybride {
+  readonly hybride: boolean;
+}
+
+export async function lireHybride(conversationId: string, signal?: AbortSignal): Promise<boolean> {
+  return (await getJson<ModeHybride>(`/chat/conversations/${conversationId}/hybride`, signal)).hybride;
+}
+
+export async function changerHybride(conversationId: string, hybride: boolean): Promise<boolean> {
+  return (await patchJson<ModeHybride>(`/chat/conversations/${conversationId}/hybride`, { hybride })).hybride;
 }
 
 export function lireApercu(nom: string, signal?: AbortSignal): Promise<EtatApercu> {

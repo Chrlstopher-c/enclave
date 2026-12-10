@@ -48,6 +48,7 @@ function Avancement({ telechargement }: { telechargement: Telechargement }): Rea
       value={telechargement.octets_recus}
       max={telechargement.octets_totaux}
       tone={TON_ETAT[telechargement.etat]}
+      actif={telechargement.etat === 'en_cours'}
       format={(recus, total): string => `${enGo(recus)} / ${enGo(total)} Go`}
     />
   );

@@ -11,6 +11,7 @@
  */
 
 import type { CompactionEnDirect, EvenementCommande } from '../commandes/contrats';
+import type { EvenementSortieCommande } from './contrats-commandes-agent';
 /* ------------------------------------------------------------------ planificateur : entrées */
 
 export type Moteur = 'llama.cpp' | 'vllm' | 'strata';
@@ -324,6 +325,10 @@ export interface ResumeConversation {
   maj_le: string;
   archivee: boolean;
   nb_messages: number;
+  /** Projet confié (mode projet) ; absent d'un backend antérieur au 2026-11-13. */
+  projet?: string | null;
+  /** Profil lié ; absent d'un backend antérieur au 2026-11-13. */
+  profil_id?: string | null;
 }
 
 export interface ConversationDetaillee {
@@ -456,7 +461,9 @@ export interface EvenementCompaction {
 /** Tâche du plan de l'agent (`suivre_taches`), telle qu'il la tient à jour. */
 export interface TacheAgent {
   titre: string;
-  etat: 'a_faire' | 'en_cours' | 'fait' | 'bloque' | 'abandonne';
+  /** Anglais depuis la refonte du 25/11/2026 ; le français reste lisible pour les anciennes conversations. */
+  etat: 'todo' | 'in_progress' | 'done' | 'blocked' | 'abandoned'
+    | 'a_faire' | 'en_cours' | 'fait' | 'bloque' | 'abandonne';
 }
 
 /** Appel d'outil en cours d'écriture par le modèle, ou en cours d'exécution. */
@@ -498,4 +505,5 @@ export type EvenementFlux =
   | EvenementCompaction
   | EvenementFin
   | EvenementErreur
-  | EvenementCommande;
+  | EvenementCommande
+  | EvenementSortieCommande;

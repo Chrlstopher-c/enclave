@@ -1,16 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
-import { cn, Feuille, Modal, useEstGrandEcran } from '../shared/design';
+import { Feuille, Modal, useEstGrandEcran } from '../shared/design';
 import { FournisseurActions, useActionsFil, type EtatActionsFil } from './actions';
 import {
   FournisseurAtelier,
-  PanneauArtefact,
   useAtelier,
   type CapacitesAtelier,
   type EtatAtelier,
   type VersionArtefact,
 } from './artefacts';
-import { PanneauContexte } from './contexte';
 import { Composeur } from './conversation/Composeur';
 import { useMessagesEnAttente } from './conversation/useMessagesEnAttente';
 import { FilMessages } from './conversation/FilMessages';
@@ -18,12 +16,13 @@ import { ListeConversations } from './conversation/ListeConversations';
 import { PanneauOutils } from './conversation/PanneauOutils';
 import { useSelectionOutils } from './conversation/useSelectionOutils';
 import { EnTeteChat, type EnTeteChatProps } from './EnTeteChat';
-import { ModaleProjet, PanneauFichiers, useProjetEcran } from './projet';
-import { ModaleReglages, PlafondReponseRapide } from './reglages';
-import { PlanAgent } from './plan/PlanAgent';
-import { PanneauPlan } from './plan/PanneauPlan';
+import { PanneauFichiers } from './projet';
+import { ModaleReglages } from './reglages';
 import type { CibleChargement } from './plan/cible';
+import { CoteDroit } from './ColonneDroite';
+import { debitConversation } from './debit';
 import { useEcranChat, type EtatEcranChat } from './useEcranChat';
+import { useProjetProfils } from './useProjetProfils';
 import { useTiroirsChat, type EtatTiroirsChat } from './useTiroirsChat';
 
 /*
@@ -86,7 +85,9 @@ interface ColonneEchangeProps extends ColonneProps {
 }
 
 /* Ce que l'en-tête montre du projet confié : le bouton de la modale et celui du panneau de fichiers. */
-type ActionsProjetEntete = Pick<EnTeteChatProps, 'projet' | 'onProjet' | 'onFichiers' | 'fichiersOuverts'>;
+type ActionsProjetEntete = Pick<
+  EnTeteChatProps, 'projet' | 'onProjet' | 'onFichiers' | 'fichiersOuverts' | 'hybride' | 'onHybride' | 'profil'
+>;
 
 function ColonneEchange(props: ColonneEchangeProps): ReactElement {
   const { etat, cible, fil, tiroirs, capacites, onOutils } = props;
@@ -100,6 +101,7 @@ function ColonneEchange(props: ColonneEchangeProps): ReactElement {
         titre={courante.detail?.conversation.titre ?? 'Conversation'}
         modele={etat.chargement.statut?.modele ?? cible?.nomModele ?? null}
         pret={moteurPret}
+        debit={debitConversation(courante.messages, fil.activite ?? courante.activite, genere)}
         onReglages={() => etat.ouvrirReglages(true)}
         onOutils={onOutils}
         {...props.actionsProjet}
@@ -178,116 +180,6 @@ function envoyer(
 function interrompre(courante: EtatEcranChat['courante'], fil: EtatActionsFil): void {
   void courante.annuler();
   void fil.annuler();
-}
-
-/*
- * Le plan dit ce que le chargement a COÛTÉ ; le contexte dit ce que la conversation CONSOMME.
- * Les deux répondent à la même question — « pourquoi ça coince » — à deux instants différents,
- * d'où leur voisinage dans la même colonne.
- *
- * La conversion `contenu` -> `content` est nécessaire et non cosmétique : le domaine `chat`
- * persiste en français, le contrat des moteurs est en anglais. Compter les tokens exige la forme
- * qui repart réellement au modèle.
- */
-function PlafondDeConversation({ etat }: { etat: EtatEcranChat }): ReactElement | null {
-  const detail = etat.courante.detail;
-  if (detail === null || etat.conversationActive === null) {
-    return null;
-  }
-  return (
-    <PlafondReponseRapide
-      conversationId={etat.conversationActive}
-      reglages={detail.reglages}
-      onEnregistre={etat.courante.appliquerReglages}
-    />
-  );
-}
-
-function ColonnePlan({ etat, cible }: ColonneProps): ReactElement {
-  const messagesMoteur = etat.courante.messages.map((message) => ({
-    role: message.role,
-    content: message.contenu,
-  }));
-  return (
-    // Dans le tiroir, la largeur vient du panneau : une largeur fixe y déborderait à 390 px.
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-y-auto overflow-x-hidden p-3">
-      <PlanAgent taches={etat.courante.taches} />
-      <PanneauPlan
-        cible={cible}
-        etatPlan={etat.etatPlan}
-        chargement={etat.chargement}
-        debitObserve={etat.courante.debitObserve}
-        plafondReponse={<PlafondDeConversation etat={etat} />}
-      />
-      <PanneauContexte
-        conversationId={etat.conversationActive}
-        direct={etat.courante.genere ? (etat.courante.activite?.activite.contexte ?? null) : null}
-        promptSysteme={etat.courante.detail?.reglages.prompt_systeme ?? ''}
-        messages={messagesMoteur}
-        modeleCharge={cible?.demande.metadonnees.identifiant ?? null}
-        // Une génération en cours fait varier le décompte à chaque fragment : mesurer alors
-        // coûterait une tokenisation par token reçu, sur le verrou du moteur qui génère.
-        actif={!etat.courante.genere}
-      />
-    </div>
-  );
-}
-
-/*
- * La colonne de droite n'a qu'un occupant à la fois : l'artefact ouvert, sinon le plan. L'aside
- * garde SA largeur dans les deux cas — un panneau qui redimensionne le fil à chaque ouverture
- * ferait sauter le texte qu'on est en train de lire ; « agrandir » existe pour le reste. Les
- * classes `lg:` sont inertes dans un tiroir : le même élément sert les deux mises en page.
- */
-function ColonneDroite({ etat, cible, atelier }: ColonneProps & { atelier: EtatAtelier }): ReactElement {
-  return (
-    <aside
-      className={cn(
-        'flex h-full w-full min-w-0 max-w-full flex-col',
-        'lg:w-[26rem] lg:shrink-0 lg:border-l lg:border-border',
-      )}
-    >
-      {atelier.ouvert !== null ? (
-        <div className="min-h-0 flex-1 p-3">
-          <PanneauArtefact
-            artefact={atelier.ouvert.artefact}
-            version={atelier.ouvert.version}
-            onChoisirVersion={atelier.choisirVersion}
-            onFermer={atelier.fermer}
-          />
-        </div>
-      ) : (
-        <ColonnePlan etat={etat} cible={cible} />
-      )}
-    </aside>
-  );
-}
-
-/* Le tiroir d'artefact n'existe que sous le seuil ; au-dessus, la colonne de droite l'affiche. */
-function TiroirArtefact({ atelier, tiroirs }: { atelier: EtatAtelier; tiroirs: EtatTiroirsChat }): ReactElement | null {
-  if (atelier.ouvert === null) {
-    return null;
-  }
-  return (
-    <Feuille
-      ouverte={tiroirs.tiroir === 'artefact'}
-      onFermer={tiroirs.fermer}
-      cote="droite"
-      titre="Artefact"
-    >
-      <div className="h-full min-h-0 p-3">
-        <PanneauArtefact
-          artefact={atelier.ouvert.artefact}
-          version={atelier.ouvert.version}
-          onChoisirVersion={atelier.choisirVersion}
-          onFermer={() => {
-            atelier.fermer();
-            tiroirs.fermer();
-          }}
-        />
-      </div>
-    </Feuille>
-  );
 }
 
 /*
@@ -378,38 +270,6 @@ function TiroirConversations({ etat, tiroirs }: { etat: EtatEcranChat; tiroirs: 
   );
 }
 
-/*
- * Deux tiroirs distincts à droite plutôt qu'un tiroir à contenu variable : le tiroir de plan
- * montre TOUJOURS le plan, celui d'artefact toujours l'artefact — fermer l'un ne fait pas surgir
- * l'autre. Au-dessus du seuil, la Feuille est un passe-plat et la colonne de droite arbitre seule
- * entre les deux occupants.
- */
-function CoteDroit({
-  etat,
-  cible,
-  atelier,
-  tiroirs,
-  grandEcran,
-}: ColonneProps & { atelier: EtatAtelier; tiroirs: EtatTiroirsChat; grandEcran: boolean }): ReactElement {
-  return (
-    <>
-      <Feuille
-        ouverte={tiroirs.tiroir === 'plan'}
-        onFermer={tiroirs.fermer}
-        cote="droite"
-        titre="Plan de chargement"
-      >
-        {grandEcran ? (
-          <ColonneDroite etat={etat} cible={cible} atelier={atelier} />
-        ) : (
-          <ColonnePlan etat={etat} cible={cible} />
-        )}
-      </Feuille>
-      {!grandEcran && <TiroirArtefact atelier={atelier} tiroirs={tiroirs} />}
-    </>
-  );
-}
-
 /* Panneau des fichiers du projet : colonne en flux sur grand écran, tiroir en dessous du seuil. */
 function TiroirFichiers({ projet, onFermer }: { projet: string | null; onFermer: () => void }): ReactElement | null {
   if (projet === null) {
@@ -462,7 +322,7 @@ function useAtelierEcran(
 export function ChatEcran({ cible }: ChatEcranProps): ReactElement {
   const etat = useEcranChat(cible);
   const [outilsOuverts, setOutilsOuverts] = useState<boolean>(false);
-  const projet = useProjetEcran(etat.conversationActive);
+  const projet = useProjetProfils(etat.conversationActive);
   // `courante.genere` est passé au fil de branche : c'est le seul signal qui dit qu'un tour occupe
   // déjà le moteur, et sa fin est le moment où la feuille active a pu changer sans qu'on l'ait
   // demandé — donc le moment où la vue de branche doit être relue.
@@ -483,13 +343,13 @@ export function ChatEcran({ cible }: ChatEcranProps): ReactElement {
         actionsProjet={projet.actions}
       />
       <TiroirFichiers projet={projet.projetPanneau} onFermer={projet.fermerPanneau} />
-      <CoteDroit etat={etat} cible={cible} atelier={atelier} tiroirs={tiroirs} grandEcran={grandEcran} />
+      <CoteDroit {...{ etat, cible, atelier, tiroirs, grandEcran }} projet={projet.liaison.projet} />
       <ModaleOutils
         conversationId={etat.conversationActive}
         ouvert={outilsOuverts}
         onFermer={() => setOutilsOuverts(false)}
       />
-      <ModaleProjet etat={projet.liaison} ouvert={projet.modaleOuverte} onFermer={projet.fermerModale} />
+      {projet.modales}
       <PanneauDeReglages etat={etat} />
     </div>
   );

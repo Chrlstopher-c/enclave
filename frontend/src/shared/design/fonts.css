@@ -1,45 +1,21 @@
 /*
  * Polices auto-hébergées — aucun CDN externe (voir DESIGN.md).
- * Les binaires woff2 vivent dans ./fonts/ ; provenance et liste exacte : ./fonts/README.md.
- * font-display: swap — la pile système assure l'affichage tant que Plex n'est pas arrivé.
+ * Geist et Geist Mono (Vercel), en fichiers variables : une seule requête couvre toutes les graisses.
+ * Les binaires woff2 vivent dans ./fonts/ ; provenance et licence : ./fonts/README.md.
  */
 
 @font-face {
-  font-family: 'IBM Plex Sans';
-  src: url('./fonts/IBMPlexSans-Regular.woff2') format('woff2');
-  font-weight: 400;
+  font-family: 'Geist';
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'IBM Plex Sans';
-  src: url('./fonts/IBMPlexSans-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  src: url('./fonts/IBMPlexSans-SemiBold.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('./fonts/IBMPlexMono-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('./fonts/IBMPlexMono-Medium.woff2') format('woff2');
-  font-weight: 500;
+  font-family: 'Geist Mono';
+  src: url('./fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }

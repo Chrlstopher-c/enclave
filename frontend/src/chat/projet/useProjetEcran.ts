@@ -4,6 +4,7 @@
  */
 
 import { useState } from 'react';
+import { useHybrideConversation } from './useHybrideConversation';
 import { useProjetConversation, type EtatProjetConversation } from './useProjetConversation';
 
 export interface EtatProjetEcran {
@@ -18,11 +19,15 @@ export interface EtatProjetEcran {
     readonly onProjet: () => void;
     readonly onFichiers: () => void;
     readonly fichiersOuverts: boolean;
+    readonly hybride: boolean;
+    readonly onHybride: () => void;
   };
 }
 
-export function useProjetEcran(conversationId: string | null): EtatProjetEcran {
-  const liaison = useProjetConversation(conversationId);
+/** `revision` : signal du choix de profil, qui a pu retirer le projet ou changer Haiku. */
+export function useProjetEcran(conversationId: string | null, revision = 0): EtatProjetEcran {
+  const liaison = useProjetConversation(conversationId, revision);
+  const { hybride, basculer } = useHybrideConversation(conversationId, revision);
   const [modaleOuverte, setModaleOuverte] = useState<boolean>(false);
   const [panneauOuvert, setPanneauOuvert] = useState<boolean>(false);
   const projetPanneau = panneauOuvert ? liaison.projet : null;
@@ -37,6 +42,8 @@ export function useProjetEcran(conversationId: string | null): EtatProjetEcran {
       onProjet: () => setModaleOuverte(true),
       onFichiers: () => setPanneauOuvert((o) => !o),
       fichiersOuverts: projetPanneau !== null,
+      hybride,
+      onHybride: basculer,
     },
   };
 }

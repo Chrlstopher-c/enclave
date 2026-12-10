@@ -32,7 +32,10 @@ export interface EtatProjetConversation {
   readonly restaurer: (sha: string) => void;
 }
 
-function useLiaison(conversationId: string | null): [string | null, (projet: string | null) => void] {
+function useLiaison(
+  conversationId: string | null,
+  revision: number,
+): [string | null, (projet: string | null) => void] {
   const [projet, setProjet] = useState<string | null>(null);
   useEffect((): (() => void) | undefined => {
     setProjet(null);
@@ -48,7 +51,7 @@ function useLiaison(conversationId: string | null): [string | null, (projet: str
         }
       });
     return (): void => controleur.abort();
-  }, [conversationId]);
+  }, [conversationId, revision]);
   return [projet, setProjet];
 }
 
@@ -100,8 +103,8 @@ function useLier(
   );
 }
 
-export function useProjetConversation(conversationId: string | null): EtatProjetConversation {
-  const [projet, setProjet] = useLiaison(conversationId);
+export function useProjetConversation(conversationId: string | null, revision = 0): EtatProjetConversation {
+  const [projet, setProjet] = useLiaison(conversationId, revision);
   const [catalogue, setCatalogue] = useState<CatalogueProjets | null>(null);
   const [instantanes, setInstantanes] = useState<readonly Instantane[]>([]);
   const { occupe, erreur, executer } = useExecution();

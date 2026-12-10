@@ -24,6 +24,15 @@ body {
   /* Supprime le délai de 300 ms au tap. Ne désactive PAS le zoom : `pinch-zoom` reste autorisé
      par `manipulation`, seul le double-tap-zoom disparaît. */
   touch-action: manipulation;
+  font-feature-settings: 'ss01', 'tnum';
+  transition: background-color var(--dur-slow) ease, color var(--dur-slow) ease;
+}
+
+/* ---- Bascule de thème : les surfaces glissent d'un thème à l'autre au lieu de sauter ---- */
+.eh-theme-transition,
+.eh-theme-transition * {
+  transition: background-color var(--dur-slow) ease, border-color var(--dur-slow) ease,
+    color var(--dur-slow) ease, fill var(--dur-slow) ease, stroke var(--dur-slow) ease !important;
 }
 
 /* ---- Hauteur de l'application ----
@@ -146,6 +155,74 @@ body {
     var(--border-strong) 3px,
     var(--border-strong) 4px
   );
+}
+
+
+/* ---- Mouvements partagés (direction Vercel, 2026-11-13) ---- */
+/* Entrée d'un élément : monte de 8 px en apparaissant. `--eh-delai` échelonne une liste. */
+.eh-entre {
+  animation: eh-entre 0.45s var(--ease-out) both;
+  animation-delay: var(--eh-delai, 0s);
+}
+@keyframes eh-entre {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Pastille vivante : un anneau qui s'élargit et s'efface. */
+.eh-pouls {
+  animation: eh-pouls 1.8s ease-in-out infinite;
+}
+@keyframes eh-pouls {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px transparent; }
+}
+
+/* Texte d'une action en cours : un reflet le parcourt. */
+.eh-reflet {
+  background: linear-gradient(90deg, var(--text-3) 0%, var(--text) 45%, var(--text-3) 90%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: eh-reflet 2.2s linear infinite;
+}
+@keyframes eh-reflet {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Curseur d'écriture en fin de flux. */
+.eh-curseur::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--text);
+  animation: eh-clign 1s steps(1) infinite;
+}
+@keyframes eh-clign { 50% { opacity: 0; } }
+
+/* Barre de progression d'un transfert : des rayures qui défilent. */
+.eh-rayures {
+  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%, transparent 50%,
+    rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0.22) 75%, transparent 75%);
+  background-size: 14px 14px;
+  animation: eh-rayures 0.8s linear infinite;
+}
+@keyframes eh-rayures { to { background-position: 14px 0; } }
+
+/* Carte qui se soulève au survol. */
+.eh-souleve {
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+.eh-souleve:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--border-strong);
 }
 
 /* ---- Accessibilité : couper tout mouvement si l'OS le demande ---- */

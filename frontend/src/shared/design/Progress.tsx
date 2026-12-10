@@ -10,6 +10,8 @@ export interface ProgressProps {
   label?: string;
   /** Rendu du couple valeur/max — ex. « 8,2 / 14,7 Go ». Affiché en mono. */
   format?: (value: number, max: number) => string;
+  /** Travail en cours : la barre porte des rayures qui défilent, pour qu'on la voie avancer même à l'arrêt. */
+  actif?: boolean;
   className?: string;
 }
 
@@ -30,6 +32,7 @@ export function Progress({
   tone = 'accent',
   label,
   format,
+  actif = false,
   className,
 }: ProgressProps): ReactElement {
   const ratio = clampRatio(value, max);
@@ -53,9 +56,10 @@ export function Progress({
         aria-valuemax={max}
         aria-valuenow={value}
         aria-label={label}
-        className={cn('h-1.5 w-full overflow-hidden rounded-full bg-surface-2')}
+        className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-2')}
       >
-        <div className="h-full rounded-full transition-[width] duration-base ease-linear" style={fill} />
+        <div className={cn('h-full rounded-full transition-[width] duration-base ease-linear', actif && 'eh-rayures')}
+          style={fill} />
       </div>
     </div>
   );

@@ -18,8 +18,12 @@ export function listerConversations(signal?: AbortSignal): Promise<ResumeConvers
   return getJson<ResumeConversation[]>(RACINE, signal);
 }
 
-export function creerConversation(titre: string, modeleId: string | null): Promise<ResumeConversation> {
-  return postJson<ResumeConversation>(RACINE, { titre, modele_id: modeleId });
+export function creerConversation(
+  titre: string,
+  modeleId: string | null,
+  profilId: string | null = null,
+): Promise<ResumeConversation> {
+  return postJson<ResumeConversation>(RACINE, { titre, modele_id: modeleId, profil_id: profilId });
 }
 
 export function lireConversation(id: string, signal?: AbortSignal): Promise<ConversationDetaillee> {

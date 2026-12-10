@@ -35,6 +35,7 @@ import {
   type SuiviFlux,
 } from './suivi-flux-regles';
 import { suivreJusquAuBout } from './suivi-flux';
+import { oublierCommandeVivante, recevoirSortieCommande } from '../raisonnement';
 
 /*
  * Plafond d'attente de l'annulation côté serveur. Passé ce délai on rompt localement, quitte à ce
@@ -128,7 +129,10 @@ function appliquer(majFlux: MajFlux, id: string, evenement: EvenementFlux): void
     majFlux(id, avecCompaction(evenement.compaction));
     // Sans génération (commande `/compact`), seul le magasin des commandes la retient pour le fil.
     recevoirCompaction(id, evenement.compaction);
-  } else if (evenement.type === 'commande') {
+  } else if (evenement.type === 'commande_shell') {
+    recevoirSortieCommande(evenement);
+  } else if (evenement.type === 'commande' && !('commande_id' in evenement)) {
+    // Garde : une sortie shell émise sous l'ancien nom `commande` n'a pas de champ `commande` (magasin /compact).
     recevoirCommande(id, evenement.commande);
   } else if (evenement.type === 'erreur') {
     majFlux(id, avecErreur(`${evenement.message} ${evenement.remediation}`.trim()));
@@ -168,6 +172,7 @@ function rappelsDuSuivi(
       if (evenement.type === 'debut') {
         if (enVol.current === suivi) {
           setFlux(fraisFlux(id));
+          oublierCommandeVivante();
         }
         return;
       }

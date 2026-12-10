@@ -13,13 +13,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const BASE =
   'inline-flex items-center justify-center gap-1.5 font-medium rounded-sm select-none ' +
-  'transition-colors duration-fast ease-out focus-visible:outline-none ' +
+  'transition-[background-color,color,border-color,opacity,transform] duration-fast ease-out active:scale-[.97] ' +
+  'focus-visible:outline-none ' +
   'focus-visible:shadow-[0_0_0_3px_var(--ring)] disabled:opacity-45 disabled:pointer-events-none';
 
 /* Le danger est réservé aux actions destructrices (éjecter un modèle, supprimer). */
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover',
-  secondary: 'bg-surface-2 text-text border border-border hover:border-border-strong',
+  primary: 'bg-inverse text-on-inverse hover:opacity-90',
+  secondary: 'bg-bg text-text border border-border-strong hover:bg-surface-2',
   ghost: 'bg-transparent text-text-2 hover:text-text hover:bg-surface-2',
   danger: 'bg-critical-soft text-critical hover:bg-critical hover:text-on-accent',
 };

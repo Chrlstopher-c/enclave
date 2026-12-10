@@ -25,14 +25,14 @@ export function Badge({
     <span
       style={style}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-2xs font-medium',
+        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-2xs font-medium',
         className,
       )}
     >
       {(dot || pulse) && (
         <span
           aria-hidden="true"
-          className={cn('h-1.5 w-1.5 rounded-full bg-current', pulse && 'animate-eh-pulse')}
+          className={cn('h-1.5 w-1.5 rounded-full bg-current', pulse && 'eh-pouls')}
         />
       )}
       {children}

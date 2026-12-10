@@ -37,28 +37,63 @@ export interface DescripteurOutil {
 }
 
 /*
- * Les dix outils du harnais (`backend/outils/registre.py`). Un outil absent d'ici s'affiche avec
- * son nom brut — c'est voulu : inventer un libellé pour un outil ajouté côté backend sans mise à
+ * Les outils du harnais (`backend/outils/registre.py`), libellés par un VERBE (5.1). Un outil absent
+ * d'ici s'affiche avec son nom brut — c'est voulu : inventer un libellé pour un outil ajouté côté backend sans mise à
  * jour ici serait pire qu'un nom technique exact.
  */
-export const OUTILS_CONNUS: Readonly<Record<string, DescripteurOutil>> = {
-  suivre_taches: { libelle: 'Tâches', icone: 'document', cles: ['taches', 'todos'] },
-  mcp_outils: { libelle: 'MCP', icone: 'code', cles: ['serveur', 'outil'] },
-  mcp_appeler: { libelle: 'MCP', icone: 'code', cles: ['outil', 'serveur'] },
-  recherche_web: { libelle: 'Recherche web', icone: 'loupe', cles: ['requete', 'query', 'q'] },
-  recuperer_page: { libelle: 'Page web', icone: 'globe', cles: ['url', 'lien', 'adresse'] },
-  ecrire_fichier: { libelle: 'Écriture', icone: 'crayon', cles: ['chemin', 'path', 'fichier', 'nom'] },
-  ecrire_fichiers: { libelle: 'Écriture groupée', icone: 'crayon', cles: ['fichiers', 'files'] },
-  plan_fichier: { libelle: 'Plan', icone: 'document', cles: ['chemin', 'path', 'fichier'] },
-  lire_fichier: { libelle: 'Lecture', icone: 'document', cles: ['chemin', 'path', 'fichier', 'nom'] },
-  modifier_fichier: { libelle: 'Modification', icone: 'crayon', cles: ['chemin', 'path', 'fichier', 'nom'] },
-  lister_fichiers: { libelle: 'Dossier', icone: 'dossier', cles: ['motif', 'pattern', 'glob', 'chemin'] },
-  chercher_dans_fichiers: { libelle: 'Recherche fichiers', icone: 'loupe', cles: ['motif', 'pattern', 'texte'] },
-  executer_python: { libelle: 'Python', icone: 'code', cles: ['fichier', 'chemin', 'code', 'source'] },
-  executer_commande: { libelle: 'Commande', icone: 'terminal', cles: ['commande', 'command', 'cmd', 'shell'] },
-  presenter_fichier: { libelle: 'Fichier présenté', icone: 'cadre', cles: ['fichier_id', 'nom', 'chemin'] },
-  creer_artefact: { libelle: 'Artefact', icone: 'cadre', cles: ['titre', 'nom'] },
+const OUTILS_INTERNES: Readonly<Record<string, DescripteurOutil>> = {
+  suivre_taches: { libelle: 'Planifier', icone: 'document', cles: ['taches', 'tasks', 'todos'] },
+  mcp_outils: { libelle: 'Lister MCP', icone: 'code', cles: ['serveur', 'server', 'outil', 'tool'] },
+  mcp_appeler: { libelle: 'Appeler MCP', icone: 'code', cles: ['outil', 'tool', 'serveur', 'server'] },
+  recherche_web: { libelle: 'Chercher sur le web', icone: 'loupe', cles: ['requete', 'query', 'q'] },
+  recuperer_page: { libelle: 'Lire la page', icone: 'globe', cles: ['url', 'lien', 'adresse'] },
+  ecrire_fichier: { libelle: 'Écrire', icone: 'crayon', cles: ['chemin', 'path', 'fichier', 'nom'] },
+  ecrire_fichiers: { libelle: 'Écrire', icone: 'crayon', cles: ['fichiers', 'files'] },
+  plan_fichier: { libelle: 'Parcourir', icone: 'document', cles: ['chemin', 'path', 'fichier'] },
+  lire_fichier: { libelle: 'Lire', icone: 'document', cles: ['chemin', 'path', 'fichier', 'nom'] },
+  modifier_fichier: { libelle: 'Modifier', icone: 'crayon', cles: ['chemin', 'path', 'fichier', 'nom'] },
+  lister_fichiers: { libelle: 'Lister', icone: 'dossier', cles: ['motif', 'pattern', 'glob', 'chemin', 'path'] },
+  chercher_dans_fichiers: { libelle: 'Chercher', icone: 'loupe', cles: ['texte', 'motif', 'pattern'] },
+  executer_python: { libelle: 'Python', icone: 'code', cles: ['fichier', 'chemin', 'path', 'code', 'source'] },
+  executer_commande: { libelle: 'Exécuter', icone: 'terminal', cles: ['commande', 'command', 'cmd', 'shell'] },
+  serveur_fond: { libelle: 'Processus de fond', icone: 'terminal', cles: ['nom', 'name', 'commande', 'command'] },
+  confier_a_haiku: { libelle: 'Confier à Haiku', icone: 'code', cles: ['tache', 'task'] },
+  deleguer_code: { libelle: 'Déléguer le code', icone: 'code', cles: ['comportement', 'behavior'] },
+  presenter_fichier: { libelle: 'Présenter', icone: 'cadre', cles: ['fichier_id', 'file_id', 'nom', 'chemin'] },
+  creer_artefact: { libelle: 'Créer un artefact', icone: 'cadre', cles: ['titre', 'title', 'nom'] },
 };
+
+/* Noms publics anglais (`backend/outils/noms_publics.py`) : un historique ou un harnais qui les écrit tels quels
+ * garde le même libellé. */
+const NOMS_PUBLICS: Readonly<Record<string, string>> = {
+  todo_write: 'suivre_taches', mcp_list_tools: 'mcp_outils', mcp_call_tool: 'mcp_appeler',
+  web_search: 'recherche_web', web_fetch: 'recuperer_page', write_file: 'ecrire_fichier',
+  write_files: 'ecrire_fichiers', file_outline: 'plan_fichier', read_file: 'lire_fichier',
+  edit_file: 'modifier_fichier', list_files: 'lister_fichiers', search_files: 'chercher_dans_fichiers',
+  run_python: 'executer_python', run_command: 'executer_commande', background_process: 'serveur_fond',
+  delegate_to_haiku: 'confier_a_haiku', delegate_code: 'deleguer_code', show_file: 'presenter_fichier',
+  create_artifact: 'creer_artefact',
+};
+
+export const OUTILS_CONNUS: Readonly<Record<string, DescripteurOutil>> = {
+  ...OUTILS_INTERNES,
+  ...Object.fromEntries(
+    Object.entries(NOMS_PUBLICS).flatMap(([publicNom, interne]) => {
+      const descripteur = OUTILS_INTERNES[interne];
+      return descripteur === undefined ? [] : [[publicNom, descripteur]];
+    }),
+  ),
+};
+
+/** Nom interne d'un outil, que l'annonce le donne en français ou sous son nom public anglais. */
+export function nomInterne(nom: string): string {
+  return NOMS_PUBLICS[nom] ?? nom;
+}
+
+/** L'action est une commande shell : seule forme qui reçoit une sortie en direct (3.3). */
+export function estCommande(nom: string): boolean {
+  return nomInterne(nom) === 'executer_commande';
+}
 
 export type EtatAppel = 'en_cours' | 'termine' | 'echec' | 'interrompu';
 

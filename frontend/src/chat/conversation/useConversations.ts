@@ -24,6 +24,7 @@ import {
 import { archiverConversation, listerConversationsArchivees } from './api-archivage';
 import { journal } from '../api/journal';
 import { useRetourPremierPlan, PERIODE_RESYNC_MS } from '../../shared/hooks/useRetourPremierPlan';
+import { dernierProfil } from '../profils';
 import { fusionnerParId } from './fusion-par-id';
 
 const TITRE_PAR_DEFAUT = 'Nouvelle conversation';
@@ -73,7 +74,7 @@ async function creerEtInserer(
   modeleId: string | null,
 ): Promise<ResumeConversation | null> {
   try {
-    const creee = await creerConversation(TITRE_PAR_DEFAUT, modeleId);
+    const creee = await creerConversation(TITRE_PAR_DEFAUT, modeleId, dernierProfil());
     poser((courantes) => ({ ...courantes, actives: [creee, ...courantes.actives] }));
     return creee;
   } catch (cause) {

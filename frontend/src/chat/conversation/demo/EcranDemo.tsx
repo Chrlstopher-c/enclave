@@ -243,6 +243,8 @@ function EchangeDemo({ donnees, tiroirs, capacites, onOutils }: EchangeDemoProps
         onProjet={() => undefined}
         onFichiers={() => undefined}
         fichiersOuverts={false}
+        hybride={false}
+        onHybride={() => undefined}
         onOuvrirConversations={() => tiroirs.ouvrir('conversations')}
         onOuvrirPlan={() => tiroirs.ouvrir('plan')}
       />

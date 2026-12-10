@@ -20,6 +20,8 @@ export const designPreset: Config = {
       text: 'var(--text)',
       'text-2': 'var(--text-2)',
       'text-3': 'var(--text-3)',
+      inverse: 'var(--inverse)',
+      'on-inverse': 'var(--on-inverse)',
       accent: 'var(--accent)',
       'accent-hover': 'var(--accent-hover)',
       'accent-soft': 'var(--accent-soft)',
