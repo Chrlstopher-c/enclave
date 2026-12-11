@@ -323,8 +323,13 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
             charge["max_tokens"] = options.max_tokens
         if options.stop:
             charge["stop"] = list(options.stop)
+        gabarit: dict[str, Any] = {}
         if options.sans_reflexion:
-            charge["chat_template_kwargs"] = {"enable_thinking": False}
+            gabarit["enable_thinking"] = False
+        if options.effort is not None:
+            gabarit["reasoning_effort"] = options.effort
+        if gabarit:
+            charge["chat_template_kwargs"] = gabarit
         if options.graine is not None:
             charge["seed"] = options.graine
         return charge

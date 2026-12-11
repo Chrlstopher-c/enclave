@@ -22,6 +22,10 @@ RoleMessage = Literal["system", "user", "assistant"]
 # dimensionne son nombre maximal d'itérations à partir de cette valeur.
 MAX_TOKENS_PLAFOND = 262_144
 
+# Effort de raisonnement de Qwen 4 (même liste que `engines_adapters.contrat`, qu'on n'importe pas ici :
+# le paquet `backend.inference` importe `backend.chat`).
+EffortRaisonnement = Literal["low", "high", "xhigh", "off"]
+
 
 # Défauts alignés sur la carte officielle Qwen3.6 (mode thinking), la famille des modèles servis ici
 # (2026-10-02) : top_k 20, min_p 0, repetition_penalty 1.0 — l'ancien 1.1 pénalisait aussi les jetons
@@ -49,6 +53,8 @@ class ParametresEchantillonnage(BaseModel):
     max_tokens: int | None = Field(default=None, ge=1, le=MAX_TOKENS_PLAFOND)
     sequences_arret: list[str] = Field(default_factory=list)
     graine: int | None = Field(default=None)
+    # Effort de raisonnement (Qwen 4) ; `None` = défaut du modèle.
+    effort: EffortRaisonnement | None = Field(default=None)
 
 
 class MajParametres(BaseModel):
@@ -71,6 +77,7 @@ class MajParametres(BaseModel):
     max_tokens: int | None = Field(default=None, ge=1, le=MAX_TOKENS_PLAFOND)
     sequences_arret: list[str] | None = Field(default=None)
     graine: int | None = Field(default=None)
+    effort: EffortRaisonnement | None = Field(default=None)
 
 
 class ReglagesConversation(BaseModel):

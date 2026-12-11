@@ -210,6 +210,10 @@ def texte_de(message: MessageChat) -> str:
     return "".join(partie.text for partie in message.content if isinstance(partie, PartieTexte))
 
 
+# Effort de raisonnement de Qwen 4 (gabarit `reasoning_effort`) ; `None` = défaut du modèle (high).
+EffortRaisonnement = Literal["low", "high", "xhigh", "off"]
+
+
 class OptionsGeneration(BaseModel):
     """Réglages d'échantillonnage. Ce sont des préférences de génération, pas des mesures machine."""
 
@@ -226,6 +230,7 @@ class OptionsGeneration(BaseModel):
     graine: int | None = None
     # Raisonnement coupé (gabarits Qwen : `enable_thinking`) — pour les résumés, où il mangeait le budget.
     sans_reflexion: bool = False
+    effort: EffortRaisonnement | None = None
     # Sobriété de la réflexion (`sobriete_reflexion`) : plafond de tokens de réflexion pour CETTE requête,
     # et bannissement des tokens d'hésitation (NoWait). Posés par la boucle d'outils, tour par tour.
     budget_reflexion: int | None = Field(default=None, ge=0)

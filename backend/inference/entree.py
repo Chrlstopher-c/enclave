@@ -43,6 +43,7 @@ def options_depuis(parametres: object) -> OptionsGeneration:
         max_tokens=champ("max_tokens"),
         stop=list(champ("sequences_arret") or []),
         graine=champ("graine"),
+        effort=champ("effort"),
     )
 
 
