@@ -99,7 +99,9 @@ BLOC_VISION = (
     "a file shown with `show_file`, an image written by `executer_python` or `executer_commande`. Each one comes "
     "back to you right after the result of the tool that made it, under « Image produite par l'outil ... ». "
     "Look at it before you answer about it. To check your own work, make an image of it (a rendered frame, a "
-    "plot saved as PNG) and look at that image on the next turn."
+    "plot saved as PNG) and look at that image on the next turn. To see a web page, use the `playwright` "
+    "browser through `mcp_appeler`: `browser_navigate`, then `browser_take_screenshot` — the capture comes back "
+    "to you. Never write your own browser script for that."
 )
 
 

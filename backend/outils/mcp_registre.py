@@ -125,8 +125,8 @@ DESCRIPTION_APPELER = DescriptionOutil(
     nom="mcp_appeler",
     description=(
         "Calls a tool of an MCP server, e.g. the `playwright` browser for end-to-end tests: "
-        "`browser_navigate`, then `browser_snapshot` (an accessibility tree in TEXT — you cannot see "
-        "images), `browser_click` / `browser_type` with the `ref` the snapshot gives. The browser runs in another "
+        "`browser_navigate`, then `browser_snapshot` (an accessibility tree in TEXT, with the `ref` of each "
+        "element), `browser_click` / `browser_type` with the `ref` the snapshot gives. The browser runs in another "
         "container: a server you started in the workshop is at `http://echohub-atelier:<port>`."
     ),
     parametres={"type": "object", "properties": {

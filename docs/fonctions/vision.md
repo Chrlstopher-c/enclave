@@ -25,6 +25,9 @@ projecteur de vision (`mmproj*.gguf`, posé à côté des poids) est chargé sur
   « Image produite par l'outil X : » suivi des parties image. Le message `tool` reste du texte.
 - **Conscience** : `EtatMoteur.vision` ne vaut `True` que si le projecteur est chargé. Alors seulement, le prompt système
   reçoit `BLOC_VISION` (`outils/__init__.py`, `avec_bloc_vision`) ; `chat/generation.py` lit ce drapeau.
+  Ce bloc envoie le modèle vers le navigateur `playwright` (`browser_take_screenshot` via `mcp_appeler`) pour voir une
+  page web, jamais un script maison (12/12 : sans cette consigne, et avec « you cannot see images » dans la description
+  de `mcp_appeler`, Qwen 4 écrivait son propre script Playwright : 258 s pour une capture).
 
 **Limites connues**
 
