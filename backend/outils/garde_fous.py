@@ -56,20 +56,64 @@ _REGLES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 _DRAPEAUX_RECURSIFS = re.compile(r"^-[a-zA-Z]*[rR][a-zA-Z]*$|^--recursive$")
 _CIBLES_INTERDITES = frozenset({"/", "/*", "~", "~/", "$HOME", "${HOME}", ".", "./", "*", "./*", ".*", ".."})
 _CHEMIN_PYTHON = re.compile(r"""["'](/(?:projets|workspace)(?:/[^"']*)?)["']""")
-# Session locale confinée (Noctis) : mêmes sorties réseau que la garde de Noctis (`confinement-commande.ts`).
+# Session locale confinée (Noctis) : mêmes sorties distantes que la garde de Noctis (`confinement-commande.ts`).
 _SORTANT_CONFINE = re.compile(
-    r"(?:^|[;&|(`])\s*(?:ssh|scp|sftp|rsync|curl|wget|nc|ncat|telnet|ftp|docker|kubectl|sudo"
+    r"(?:^|[;&|(`])\s*(?:ssh|scp|sftp|rsync|nc|ncat|telnet|ftp|docker|kubectl|sudo"
     r"|git\s+(?:push|remote\s+add))\b"
 )
-# Tout import réseau est refusé en session confinée, même sans `curl` ni `ssh` dans le code.
-_IMPORT_RESEAU = re.compile(r"\b(?:import|from)\s+(?:socket|requests|urllib|http\.client|httpx|aiohttp)\b")
-# `subprocess` n'est un canal réseau que s'il lance curl, wget ou ssh.
-_IMPORT_PROCESSUS = re.compile(r"\b(?:import|from)\s+subprocess\b")
-_MOT_RESEAU_PYTHON = re.compile(r"\b(?:ssh|curl|wget)\b")
-RAISON_RESEAU = ("commande réseau ou distante interdite dans une session locale ; pour le web, utilise "
-                 "web_search ou web_fetch")
-RAISON_RESEAU_PYTHON = ("code réseau ou distant interdit dans une session locale ; pour le web, utilise "
-                        "web_search ou web_fetch")
+# `socket` et `subprocess` ne sont un canal distant que s'ils servent à ssh ou scp.
+_IMPORT_CANAL = re.compile(r"\b(?:import|from)\s+(?:socket|subprocess)\b")
+_MOT_DISTANT_PYTHON = re.compile(r"\b(?:ssh|scp)\b")
+# Web public permis ; une adresse interne (nos machines, nos services) refusée, sauf l'atelier (décision de Chris,
+# 12/12/2026 06:17 puis 06:19).
+_COMMANDE_WEB = re.compile(r"\b(?:curl|wget)\b")
+_CLIENT_WEB_PYTHON = re.compile(r"\b(?:requests|urllib|http\.client|httpx|aiohttp|curl|wget)\b")
+_URL_TEXTE = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/'\"`<>)|;&?#]+)", re.IGNORECASE)
+_HOTE_PORT_NU = re.compile(r"(?:^|[\s'\"(=])((?:\[[0-9a-f:]+\]|[a-z0-9][\w.-]*):\d+)(?=[\s/'\"`)|;&]|$)", re.IGNORECASE)
+_IPV4 = re.compile(r"^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$")
+HOTE_ATELIER = "echohub-atelier"
+RAISON_INTERNE = "adresse interne : nos machines et services sont hors de portée"
+RAISON_RESEAU = "commande distante interdite dans une session locale (ssh, scp, git push, nc)"
+RAISON_RESEAU_PYTHON = "code distant interdit dans une session locale (ssh, scp)"
+
+
+def _ipv4_interne(h: str) -> bool:
+    m = _IPV4.match(h)
+    if m is None:
+        return False
+    a, b = int(m.group(1)), int(m.group(2))
+    return a in (0, 10, 127) or (a == 169 and b == 254) or (a == 172 and 16 <= b <= 31) or (a == 192 and b == 168)
+
+
+def hote_interne(hote: str) -> bool:
+    """Vrai si l'hôte est une machine ou un service interne : boucle locale, réseau privé, nom sans point, `.local`."""
+    h = hote.lower().strip("[]")
+    if h == HOTE_ATELIER:
+        return False
+    if ":" in h:
+        return h in ("::1", "::") or h.startswith(("fc", "fd", "fe8", "fe9", "fea", "feb"))
+    if h in ("localhost", "host.docker.internal") or h.endswith((".local", ".internal")):
+        return True
+    return _ipv4_interne(h) or "." not in h
+
+
+def _hote_de_autorite(autorite: str) -> str:
+    sans_identifiants = autorite.rsplit("@", 1)[-1]
+    if sans_identifiants.startswith("["):
+        return sans_identifiants[: sans_identifiants.find("]") + 1]
+    return sans_identifiants.split(":")[0]
+
+
+def _hotes_vises(texte: str, nu: bool) -> list[str]:
+    """Hôtes d'une URL `schéma://`, et d'un `hote:port` nu si `nu` (à n'utiliser que pour curl ou wget)."""
+    hotes = [_hote_de_autorite(m.group(1)) for m in _URL_TEXTE.finditer(texte)]
+    if nu:
+        hotes += [re.sub(r":\d+$", "", m.group(1)) for m in _HOTE_PORT_NU.finditer(texte)]
+    return hotes
+
+
+def _vise_interne(texte: str, nu: bool) -> bool:
+    return any(hote_interne(h) for h in _hotes_vises(texte, nu))
 
 
 class CommandeRefusee(Exception):
@@ -164,6 +208,8 @@ def verifier_commande(commande: str, racine: str, confine: bool = False) -> None
             raise CommandeRefusee(f"Refused by the harness: {raison}.")
     if confine and _SORTANT_CONFINE.search(commande):
         raise CommandeRefusee(f"Refused by the harness: {RAISON_RESEAU}.")
+    if confine and _COMMANDE_WEB.search(commande) and _vise_interne(commande, True):
+        raise CommandeRefusee(f"Refused by the harness: {RAISON_INTERNE}.")
     cwd = racine
     if DOSSIER_RESERVE in commande and re.search(r">|\btee\b", commande):
         raise CommandeRefusee(MESSAGE_RESERVE)
@@ -178,8 +224,8 @@ def verifier_commande(commande: str, racine: str, confine: bool = False) -> None
 
 
 def _reseau_python(code: str) -> bool:
-    """Vrai si `code` importe un module réseau, ou lance un programme réseau via `subprocess`."""
-    return bool(_IMPORT_RESEAU.search(code)) or bool(_IMPORT_PROCESSUS.search(code) and _MOT_RESEAU_PYTHON.search(code))
+    """Vrai si `code` ouvre un canal distant : socket ou subprocess avec ssh ou scp."""
+    return bool(_IMPORT_CANAL.search(code) and _MOT_DISTANT_PYTHON.search(code))
 
 
 def verifier_code_python(code: str, racine: str, confine: bool = False) -> None:
@@ -191,9 +237,11 @@ def verifier_code_python(code: str, racine: str, confine: bool = False) -> None:
         raise CommandeRefusee(MESSAGE_RESERVE)
     if confine and _reseau_python(code):
         raise CommandeRefusee(f"Refused by the harness: {RAISON_RESEAU_PYTHON}.")
+    if confine and _CLIENT_WEB_PYTHON.search(code) and _vise_interne(code, False):
+        raise CommandeRefusee(f"Refused by the harness: {RAISON_INTERNE}.")
     for chemin in _CHEMIN_PYTHON.findall(code):
         if not _dedans(posixpath.normpath(chemin), racine):
             raise CommandeRefusee(_hors_dossier(chemin, racine))
 
 
-__all__ = ["CommandeRefusee", "verifier_code_python", "verifier_commande"]
+__all__ = ["CommandeRefusee", "hote_interne", "verifier_code_python", "verifier_commande"]
