@@ -267,6 +267,18 @@ def _modele_charge() -> str | None:
         return None
 
 
+def _vision_chargee() -> bool:
+    """Le projecteur de vision est-il chargé avec le modèle courant ? Faux si rien n'est prêt."""
+    try:
+        from backend.inference import superviseur
+
+        etat = superviseur.statut().etat_moteur
+        return etat is not None and etat.vision
+    except Exception as exc:  # noqa: BLE001 — la conscience visuelle est un confort, jamais une condition
+        logger.debug("Vision indéterminable ({}) : prompt sans bloc visuel.", exc)
+        return False
+
+
 @dataclass(slots=True)
 class _ContexteConstruit:
     """Ce que l'assemblage du contexte produit : le flat envoyé au moteur, et de quoi le compacter."""
@@ -386,7 +398,7 @@ def _socle_outils(reglages: ReglagesConversation) -> str:
         from backend.outils import prompt_systeme
 
         return prompt_systeme(reglages.prompt_systeme, _modele_charge() or "", outils_de_generation(reglages),
-                              reglages.projet, reglages.hybride)
+                              reglages.projet, reglages.hybride, _vision_chargee())
     except Exception as exc:  # noqa: BLE001 — le socle est un plus, jamais une condition
         logger.warning("Socle d'outils indisponible ({}) : prompt de conversation seul.", exc)
         return reglages.prompt_systeme

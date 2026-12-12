@@ -1,0 +1,98 @@
+"""Vision sur llama-server : `--mmproj` dans la ligne de commande, images dans la charge utile.
+
+Aucun processus ni GPU : on vérifie la commande produite et le JSON envoyé au serveur.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from backend.inference.engines_adapters import processus_llama_server as serveur
+from backend.inference.engines_adapters.superviseur import _avec_reserve_vision
+from backend.inference.engines_adapters.adaptateur_llama_server import AdaptateurLlamaServer
+from backend.inference.engines_adapters.contrat import (
+    MessageChat,
+    MoteurSupporte,
+    OptionsGeneration,
+    PartieImageChemin,
+    PartieTexte,
+    PlanChargement,
+)
+
+PROJECTEUR = Path("/data/models/depot/mmproj-Qwen4-35B-A3B-BF16.gguf")
+PNG_MINIMAL = bytes.fromhex("89504e470d0a1a0a0000000d49484452")
+
+
+def _plan() -> PlanChargement:
+    return PlanChargement.model_validate({
+        "moteur": MoteurSupporte.LLAMA_CPP,
+        "chemin_modele": "/data/models/depot/qwen4.gguf",
+        "couches_gpu": 99,
+        "contexte": 100000,
+        "batch": 2048,
+        "type_kv_cache": "q8_0",
+        "flash_attention": True,
+        "moe_cache_mib": 1170,
+    })
+
+
+def _message_image(chemin: Path) -> MessageChat:
+    return MessageChat(role="user", content=[
+        PartieTexte(text="Regarde ceci"),
+        PartieImageChemin(chemin=str(chemin), type_mime="image/png", nom_affiche="capture.png"),
+    ])
+
+
+def test_commande_porte_le_projecteur_en_offload_gpu() -> None:
+    commande = serveur.construire_commande(_plan(), Path("/opt/llama-server/llama-server"), PROJECTEUR)
+
+    indice = commande.index("--mmproj")
+    assert commande[indice + 1] == str(PROJECTEUR)
+    assert "--mmproj-offload" in commande
+
+
+def test_commande_sans_projecteur_ne_porte_aucun_mmproj() -> None:
+    commande = serveur.construire_commande(_plan(), Path("/opt/llama-server/llama-server"), None)
+
+    assert "--mmproj" not in commande
+    assert "--mmproj-offload" not in commande
+
+
+def test_charge_utile_envoie_l_image_en_data_uri_quand_le_projecteur_est_charge(tmp_path: Path) -> None:
+    image = tmp_path / "capture.png"
+    image.write_bytes(PNG_MINIMAL)
+    adaptateur = AdaptateurLlamaServer()
+    adaptateur._vision = True
+
+    charge = adaptateur._charge_utile([_message_image(image)], _options(), None)
+
+    partie = charge["messages"][0]["content"][1]
+    assert partie["type"] == "image_url"
+    assert partie["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_charge_utile_replie_l_image_en_texte_sans_projecteur(tmp_path: Path) -> None:
+    image = tmp_path / "capture.png"
+    image.write_bytes(PNG_MINIMAL)
+    adaptateur = AdaptateurLlamaServer()
+
+    charge = adaptateur._charge_utile([_message_image(image)], _options(), None)
+
+    contenu = charge["messages"][0]["content"]
+    assert isinstance(contenu, str)
+    assert "capture.png" in contenu
+    assert "image_url" not in str(charge)
+
+
+def _options() -> OptionsGeneration:
+    return OptionsGeneration()
+
+
+def test_plan_eprouve_execute_avec_un_cache_moins_grand_mais_stocke_intact(tmp_path: Path) -> None:
+    (tmp_path / "mmproj-test.gguf").write_bytes(b"\0" * (1024 * 1024))
+    plan = _plan().model_copy(update={"chemin_modele": str(tmp_path / "qwen4.gguf"), "moe_cache_mib": 6800})
+
+    execute = _avec_reserve_vision(plan)
+
+    assert execute.moe_cache_mib == 6800 - 4770
+    assert plan.moe_cache_mib == 6800

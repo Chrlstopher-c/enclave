@@ -161,6 +161,7 @@ docker run --rm --gpus all --entrypoint /app/backend/.venv/bin/python \
 | `backend/inference/harnais.py` | Conduite de la boucle d'outils : tours, relances, budget, radotage |
 | `backend/inference/engines_adapters/processus_llama_server.py` | Pilotage du sous-processus `llama-server` |
 | `backend/inference/engines_adapters/adaptateur_llama_server.py` | Adaptateur `llama-server` — même plan, HTTP au lieu de bindings |
+| `backend/inference/projecteur.py` | Projecteur de vision d'un modèle : présence et taille, lues sur disque (`docs/fonctions/vision.md`) |
 | `backend/inference/engines_adapters/adaptateur_strata.py` | Adaptateur Strata (hôte) — charge/décharge par HTTP, sonde, plan sans planificateur |
 | `frontend/src/chat/plan/ReglagesMemoire.tsx` | Cache KV et flash attention, dans le panneau de plan |
 

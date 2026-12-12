@@ -24,7 +24,7 @@ from backend.commandes_fond.modeles import Cible, ResultatCommande
 from backend.commandes_fond.rendu import formater
 from backend.outils import indice_api, mode_hybride
 from backend.outils.bac_a_sable import chemin_dans_atelier, emplacement_atelier, preparer_bac
-from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac
+from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac, images_nouvelles
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
 from backend.outils.garde_fous import CommandeRefusee, verifier_commande
 
@@ -106,6 +106,7 @@ def _fichiers_produits(contexte: ContexteExecution, avant: frozenset[Any]) -> st
     """Balaie le bac après la fin de la commande et rend la ligne des fichiers produits (vide sinon)."""
     if contexte.projet:
         return ""
+    contexte.images_produites.extend(images_nouvelles(contexte.racine_bac, avant))
     fichiers = balayer_et_enregistrer(contexte.conversation_id, contexte.racine_bac, avant)
     if not fichiers:
         return ""

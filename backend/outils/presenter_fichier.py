@@ -21,7 +21,15 @@ from urllib.parse import urlsplit
 from loguru import logger
 
 from backend.core import EchoHubError
-from backend.fichiers import FichierConversation, FichierIntrouvable, deposer_fichier, politique, resoudre_reference
+from backend.fichiers import (
+    FichierConversation,
+    FichierIntrouvable,
+    chemin_disque,
+    deposer_fichier,
+    politique,
+    resoudre_reference,
+)
+from backend.outils.balayage_bac import TYPES_IMAGE_RENDUS
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
 
 NOM = "presenter_fichier"
@@ -97,6 +105,8 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
         )
     try:
         fichier = _resoudre(contexte, reference)
+        if fichier.type_mime in TYPES_IMAGE_RENDUS:
+            contexte.images_produites.append(chemin_disque(fichier))
     except FichierIntrouvable as exc:
         logger.warning("presenter_fichier : « {} » introuvable dans {}", reference, contexte.conversation_id)
         raise EchecOutil(

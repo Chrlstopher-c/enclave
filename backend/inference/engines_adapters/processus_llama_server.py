@@ -130,7 +130,14 @@ def _arguments_cache_experts(plan: PlanChargement) -> list[str]:
     return ["-cmoe", "--moe-cache-mib", str(plan.moe_cache_mib), "-lm", "none"]
 
 
-def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
+def _arguments_projecteur(projecteur: Path | None) -> list[str]:
+    """Projecteur de vision sur le GPU, à côté des poids. Vide sans projecteur."""
+    if projecteur is None:
+        return []
+    return ["--mmproj", str(projecteur), "--mmproj-offload"]
+
+
+def construire_commande(plan: PlanChargement, binaire: Path, projecteur: Path | None = None) -> list[str]:
     """Traduit le plan en ligne de commande. Aucune valeur n'est choisie ici.
 
     `--no-webui` : le serveur sert sa propre interface, inutile et exposée pour rien derrière notre
@@ -169,6 +176,7 @@ def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
         deports.insert(0, _motif_experts(plan.experts_deportes))
     commande += ["--override-tensor", ",".join(deports)]
     commande += _arguments_cache_experts(plan)
+    commande += _arguments_projecteur(projecteur)
     if plan.type_kv_cache:
         commande += ["--cache-type-k", plan.type_kv_cache, "--cache-type-v", plan.type_kv_cache]
     if plan.flash_attention is not None:

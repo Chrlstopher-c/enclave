@@ -196,11 +196,6 @@ class MessageChat(BaseModel):
     tool_call_id: str | None = None
 
 
-def en_charge_moteur(message: MessageChat) -> dict[str, Any]:
-    """Message tel qu'il part en JSON à un serveur OpenAI : les champs absents ne sont pas envoyés."""
-    return message.model_dump(exclude_none=True)
-
-
 def texte_de(message: MessageChat) -> str:
     """Texte d'un message, quelle que soit sa forme — SEULE fonction du contrat à inspecter `content`.
 
@@ -261,6 +256,8 @@ class EtatMoteur(BaseModel):
     pret: bool
     contexte: int
     couches_gpu: int
+    # Projecteur de vision chargé : seul cas où le prompt système annonce que le modèle voit les images.
+    vision: bool = False
     port: int | None = None
     duree_chargement_s: float = 0.0
     vram_avant_octets: int | None = None

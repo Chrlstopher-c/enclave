@@ -22,7 +22,7 @@ from backend.outils.bac_a_sable import (
     preparer_bac,
     resoudre_dans_bac,
 )
-from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac
+from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac, images_nouvelles
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil, tronque_debut_fin
 from backend.outils.garde_fous import CommandeRefusee, verifier_code_python
 from backend.outils.sorties import ecrire_sortie
@@ -204,6 +204,8 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     avant = etat_bac(contexte.racine_bac) if contexte.projet is None else frozenset()
     resultat = await asyncio.to_thread(executer_code_confine, code, contexte.racine_bac)
     fichiers = [] if contexte.projet else balayer_et_enregistrer(contexte.conversation_id, contexte.racine_bac, avant)
+    if contexte.projet is None:
+        contexte.images_produites.extend(images_nouvelles(contexte.racine_bac, avant))
     logger.info(
         "executer_python : code_retour={} durée={:.2f}s fichiers_produits={}",
         resultat.code_retour, resultat.duree_s, len(fichiers),

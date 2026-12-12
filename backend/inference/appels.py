@@ -7,6 +7,7 @@ tous les résultats du tour, en voix `[harness]`, jamais dans un résultat.
 from __future__ import annotations
 
 import json
+import mimetypes
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -14,7 +15,7 @@ from loguru import logger
 
 from backend.inference import anti_boucle, voix
 from backend.inference.activite import Ecriture
-from backend.inference.engines_adapters.contrat import MessageChat
+from backend.inference.engines_adapters.contrat import MessageChat, PartieContenu, PartieImageChemin, PartieTexte
 from backend.inference.harnais import OUTILS_ECRITURE, OUTILS_EXECUTION, EtatBoucle
 from backend.inference.harnais_outils import (
     BALISE_ENTREE_FERMANTE,
@@ -136,7 +137,24 @@ async def executer_appels(
         yield {"texte": bloc_sortie(texte, succes), "succes": succes, "nom": nom}
         # Rôle `tool`, contenu nu : le gabarit l'enveloppe dans `<tool_response>`.
         messages.append(MessageChat(role="tool", content=rendu, tool_call_id=_id_appel(etat, rang)))
+        messages.extend(images_du_tour(contexte, nom))
     messages.extend(voix.message(note) for note in notes)
+
+
+def images_du_tour(contexte: ContexteExecution, nom: str) -> list[MessageChat]:
+    """Images produites par l'appel qui vient de tourner, rendues dans un message user juste après son résultat.
+
+    Le message `tool` reste du texte pur : c'est le message user suivant qui porte l'image. La liste de
+    l'appel est vidée, pour ne jamais rendre deux fois la même image.
+    """
+    if not contexte.images_produites:
+        return []
+    parties: list[PartieContenu] = [PartieTexte(text=f"Image produite par l'outil {nom} :")]
+    for chemin in contexte.images_produites:
+        type_mime = mimetypes.guess_type(chemin.name)[0] or "image/png"
+        parties.append(PartieImageChemin(chemin=str(chemin), type_mime=type_mime, nom_affiche=chemin.name))
+    contexte.images_produites.clear()
+    return [MessageChat(role="user", content=parties)]
 
 
 async def executer_un(nom: str, arguments: Any, contexte: ContexteExecution) -> tuple[str, bool]:

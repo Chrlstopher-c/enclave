@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from pathlib import Path
 from typing import AsyncIterator, Sequence
 
 from loguru import logger
@@ -31,6 +32,8 @@ from backend.inference.engines_adapters.adaptateur_strata import AdaptateurStrat
 from backend.inference.engines_adapters.adaptateur_vllm import AdaptateurVllm
 from backend.inference.engines_adapters import processus_llama_server
 from backend.inference.engines_adapters.base import AdaptateurMoteur
+from backend.inference.planner.vision import moe_cache_ajuste
+from backend.inference.projecteur import octets_projecteur
 from backend.inference.engines_adapters.contrat import (
     CauseEchec,
     EtatChargement,
@@ -85,6 +88,18 @@ class StatutInference(BaseModel):
 # Variable d'environnement de secours : `bindings` force l'ancien chemin, `serveur` force le
 # nouveau. Vide (le cas normal) laisse la disponibilité du binaire décider.
 VARIABLE_CHEMIN_LLAMA = "ECHOHUB_CHEMIN_LLAMA"
+
+
+def _avec_reserve_vision(plan: PlanChargement) -> PlanChargement:
+    """Plan applicable : le cache d'experts d'un plan éprouvé tient compte du projecteur présent.
+
+    Appliqué ICI, et non dans le plan retenu : `retenir` garde le plan d'origine, sinon le rechargement
+    soustrairait la réserve une seconde fois.
+    """
+    if plan.moe_cache_mib is None:
+        return plan
+    cache = moe_cache_ajuste(plan.moe_cache_mib, octets_projecteur(Path(plan.chemin_modele).parent))
+    return plan.model_copy(update={"moe_cache_mib": cache})
 
 
 def _adaptateur_llama_cpp() -> AdaptateurMoteur:
@@ -174,7 +189,7 @@ class SuperviseurInference:
             async with self._verrou:
                 await self._liberer(session)
                 adaptateur = self._adaptateurs[plan.moteur]
-                etat_moteur = await adaptateur.charger(plan, session)
+                etat_moteur = await adaptateur.charger(_avec_reserve_vision(plan), session)
                 self._actif = adaptateur
             self._conclure_succes(plan, session, etat_moteur, time.perf_counter() - debut)
         except asyncio.CancelledError:

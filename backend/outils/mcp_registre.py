@@ -13,9 +13,12 @@ Format de `mcp.json` (celui de Claude Code est accepté tel quel) :
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from loguru import logger
 
@@ -165,14 +168,31 @@ async def _appeler(arguments: dict[str, Any], contexte: ContexteExecution) -> st
         raise EchecOutil('Failed: `mcp_call_tool` expects {"server": ..., "tool": ..., "arguments": {...}}.')
     parametres, note = vers_atelier(parametres)
     try:
-        texte, en_erreur = await _client(nom).appeler(outil, parametres)
+        texte, en_erreur, images = await _client(nom).appeler_avec_images(outil, parametres)
     except ErreurMCP as exc:
         raise EchecOutil(f"Failed: {nom}.{outil}: {exc}") from exc
     if len(texte) > SORTIE_MAX:
         texte = f"{texte[:SORTIE_MAX]}\n[… output truncated at {SORTIE_MAX} characters of {len(texte)}]"
     if en_erreur:
         raise EchecOutil(f"Failed: {nom}.{outil}: {texte}{await _schema_si_arguments(nom, outil, texte)}")
-    return "\n\n".join(filter(None, [note, _note_image(outil), texte or "(aucune sortie)"]))
+    contexte.images_produites.extend(_ecrire_images(contexte, images))
+    return "\n\n".join(filter(None, [note, None if images else _note_image(outil), texte or "(aucune sortie)"]))
+
+
+def _ecrire_images(contexte: ContexteExecution, images: list[tuple[str, str]]) -> list[Path]:
+    """Écrit les images rendues par un serveur MCP (captures) dans le bac : elles repartent au modèle."""
+    chemins: list[Path] = []
+    dossier = contexte.racine_bac / "captures-mcp"
+    for type_mime, donnees in images:
+        chemin = dossier / f"{uuid4().hex}.{type_mime.rsplit('/', 1)[-1]}"
+        try:
+            dossier.mkdir(parents=True, exist_ok=True)
+            chemin.write_bytes(base64.b64decode(donnees))
+        except (OSError, ValueError) as exc:
+            logger.error("Image MCP non écrite ({}) : {}", chemin.name, exc)
+            continue
+        chemins.append(chemin)
+    return chemins
 
 
 async def _schema_si_arguments(nom: str, outil: str, erreur: str) -> str:

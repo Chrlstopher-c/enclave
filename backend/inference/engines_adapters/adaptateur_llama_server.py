@@ -11,9 +11,10 @@ un bloc sur quatre porte un cache KV, les autres un état récurrent, et un éta
 tronque pas. TTFT 5,94 s à chaque message, contre 0,15 s ici dès le second. Détail complet et
 journal de llama.cpp dans `processus_llama_server`.
 
-CE QU'IL NE SAIT PAS FAIRE, et c'est pourquoi l'autre adaptateur reste : le découpage MULTIMODAL
-vit dans le processus serveur et n'est pas exposé — `compter_multimodal` hérite donc du refus nommé
-du contrat de base, comme vLLM, et un modèle de vision doit rester sur le chemin bindings. Le
+CE QU'IL NE SAIT PAS FAIRE : compter les tokens d'une image. Le découpage MULTIMODAL vit dans le processus
+serveur et n'est pas exposé — `compter_multimodal` hérite donc du refus nommé du contrat de base, comme
+vLLM. Les images, elles, passent : projecteur donné par `--mmproj` au lancement, parties `image_url` à
+l'envoi (`images_moteur`), et le repli texte quand il n'y en a pas. Le
 décompte de TEXTE, lui, est exposé : `compter_tokens` interroge `/tokenize`, ce qui rend la fenêtre
 de contexte mesurable ici aussi — condition sans laquelle l'auto-compaction ne se déclencherait
 jamais sur un modèle servi par llama-server (les MoE à experts déportés, notamment).
@@ -47,7 +48,6 @@ from backend.inference.engines_adapters.base import (
     exiger_source_lisible,
 )
 from backend.inference.engines_adapters.contrat import (
-    en_charge_moteur,
     CauseEchec,
     ComptageTokens,
     EtatMoteur,
@@ -60,6 +60,8 @@ from backend.inference.engines_adapters.contrat import (
 )
 from backend.inference.engines_adapters.diagnostic import Diagnostic, EchecChargement, qualifier
 from backend.inference.engines_adapters.evenements_llama_server import _Delta, _decoder_evenement
+from backend.inference.engines_adapters.images_moteur import messages_pour_moteur
+from backend.inference.projecteur import projecteur_du_dossier
 from backend.inference.engines_adapters.journal import SessionChargement, journal_chargement
 from backend.inference.engines_adapters.vram import lire_vram
 
@@ -98,6 +100,8 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
         self._journal: IO[bytes] | None = None
         # (modèle, logit_bias NoWait) : tokenisé une fois par modèle chargé.
         self._biais_cache: tuple[str, dict[str, float]] | None = None
+        # Projecteur de vision présent et chargé avec le modèle courant : sinon les images deviennent du texte.
+        self._vision = False
 
     @property
     def etat(self) -> EtatMoteur | None:
@@ -131,7 +135,9 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
     async def _demarrer(self, plan: PlanChargement, chemin: Path, binaire: Path,
                         session: SessionChargement | None) -> EtatMoteur:
         """Démarre le processus et attend sa santé. Un échec est qualifié depuis SON journal."""
-        commande = serveur.construire_commande(plan, binaire)
+        projecteur = projecteur_du_dossier(chemin.parent)
+        self._vision = projecteur is not None
+        commande = serveur.construire_commande(plan, binaire, projecteur)
         journal_chargement.noter(session, "llama-server", f"Chargement de {plan.nom_affiche}")
         logger.info("llama-server : {}", " ".join(commande[1:]))
         fichier = _ouvrir_journal(_chemin_journal())
@@ -145,7 +151,7 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
         duree = time.monotonic() - depart
         self._etat = EtatMoteur(
             moteur=self.moteur, modele=plan.nom_affiche, pret=True,
-            contexte=plan.contexte, couches_gpu=plan.couches_gpu,
+            contexte=plan.contexte, couches_gpu=plan.couches_gpu, vision=self._vision,
             port=serveur.port(), duree_chargement_s=round(duree, 2),
             vram_avant_octets=vram_avant.utilisee_octets if vram_avant else None,
             vram_apres_octets=(lambda m: m.utilisee_octets if m else None)(lire_vram()),
@@ -301,7 +307,7 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
                       outils: Sequence[dict[str, object]] | None) -> dict[str, Any]:
         charge: dict[str, Any] = {
             "model": self._etat.modele if self._etat else "",
-            "messages": [en_charge_moteur(message) for message in messages],
+            "messages": messages_pour_moteur(messages, self._vision),
             "temperature": options.temperature,
             "top_p": options.top_p,
             "stream": True,

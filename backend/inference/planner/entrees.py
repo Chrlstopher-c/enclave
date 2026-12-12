@@ -286,3 +286,5 @@ class DemandeDeChargement(BaseModel):
     metadonnees: MetadonneesModele
     profil: ProfilMachine
     preferences: PreferencesUtilisateur = PreferencesUtilisateur()
+    # Taille du projecteur de vision posé à côté des poids (0 = pas de vision). Retirée du budget VRAM.
+    octets_projecteur: int = Field(default=0, ge=0)

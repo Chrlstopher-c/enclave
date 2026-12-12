@@ -92,14 +92,33 @@ def _bloc_maison(fichiers: bool = True, projet: str | None = None) -> str:
         return ""
 
 
+# Conscience visuelle : ajoutée seulement quand le projecteur de vision est chargé, jamais sinon.
+BLOC_VISION = (
+    "## Vision\n"
+    "You can see images. Chris attaches some to his messages; your tools produce others: a Blender render, "
+    "a file shown with `show_file`, an image written by `executer_python` or `executer_commande`. Each one comes "
+    "back to you right after the result of the tool that made it, under « Image produite par l'outil ... ». "
+    "Look at it before you answer about it. To check your own work, make an image of it (a rendered frame, a "
+    "plot saved as PNG) and look at that image on the next turn."
+)
+
+
+def avec_bloc_vision(socle: str, vision: bool) -> str:
+    """Socle suivi du bloc visuel si le modèle voit les images ; le socle seul sinon."""
+    if not vision:
+        return socle
+    return f"{socle}\n\n{BLOC_VISION}"
+
+
 def prompt_systeme(prompt_conversation: str, modele: str = "",
-                   actifs: Sequence[str] | None = None, projet: str | None = None, hybride: bool = False) -> str:
+                   actifs: Sequence[str] | None = None, projet: str | None = None, hybride: bool = False,
+                   vision: bool = False) -> str:
     """Prompt système complet : socle d'abord, prompt de la conversation ensuite.
 
     C'est le seul point d'entrée que la génération doit utiliser. Composer ailleurs ferait exister
     un chemin où le socle est oublié — et ce chemin serait justement celui où le modèle affabule.
     """
-    return composer(prompt_socle(modele, actifs, projet, hybride), prompt_conversation)
+    return composer(avec_bloc_vision(prompt_socle(modele, actifs, projet, hybride), vision), prompt_conversation)
 
 
 __all__ = [

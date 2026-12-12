@@ -15,7 +15,7 @@ from typing import Any
 
 from loguru import logger
 
-from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac
+from backend.outils.balayage_bac import balayer_et_enregistrer, etat_bac, images_nouvelles
 from backend.outils.bac_a_sable import (
     CheminHorsBac,
     chemin_dans_atelier,
@@ -132,6 +132,8 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     commande = _commande(script, blend)
     resultat = await asyncio.to_thread(executer_commande_confinee, commande, racine, _timeout(arguments))
     fichiers = [] if contexte.projet else balayer_et_enregistrer(contexte.conversation_id, racine, avant)
+    if contexte.projet is None:
+        contexte.images_produites.extend(images_nouvelles(racine, avant))
     logger.info(
         "blender : code_retour={} durée={:.2f}s fichiers_produits={}",
         resultat.code_retour, resultat.duree_s, len(fichiers),

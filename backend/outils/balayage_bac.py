@@ -27,6 +27,19 @@ def etat_bac(racine_bac: Path) -> frozenset[str]:
     return frozenset(str(p.relative_to(racine_bac)) for p in racine_bac.rglob("*") if p.is_file())
 
 
+# Types rendus au modèle en entrée visuelle : ce qu'un moteur à vision sait lire sans conversion.
+TYPES_IMAGE_RENDUS = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
+
+
+def images_nouvelles(racine_bac: Path, avant: frozenset[str]) -> list[Path]:
+    """Images apparues dans le bac depuis `avant` : elles repartiront au modèle au tour suivant."""
+    trouvees: list[Path] = []
+    for relatif in sorted(etat_bac(racine_bac) - avant):
+        if mimetypes.guess_type(relatif)[0] in TYPES_IMAGE_RENDUS:
+            trouvees.append(racine_bac / relatif)
+    return trouvees
+
+
 def balayer_et_enregistrer(
     conversation_id: str, racine_bac: Path, avant: frozenset[str]
 ) -> list[FichierConversation]:

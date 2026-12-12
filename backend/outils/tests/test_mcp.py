@@ -27,7 +27,7 @@ for ligne in sys.stdin:
                         "inputSchema": {"type": "object", "properties": {"texte": {"type": "string"}}}}]}
     elif m["params"]["name"] == "echo":
         r = {"content": [{"type": "text", "text": "écho: " + m["params"]["arguments"]["texte"]},
-                         {"type": "image", "data": "xx"}]}
+                         {"type": "image", "mimeType": "image/png", "data": "eA=="}]}
     else:
         r = {"content": [{"type": "text", "text": "outil inconnu"}], "isError": True}
     print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
@@ -58,7 +58,8 @@ def test_liste_schema_et_appel_par_stdio(contexte: ContexteExecution) -> None:
     schema = _lancer(OUTIL_MCP_OUTILS, {"serveur": "eco", "outil": "echo"}, contexte)
     assert '"texte"' in schema
     sortie = _lancer(OUTIL_MCP_APPELER, {"serveur": "eco", "outil": "echo", "arguments": {"texte": "salut"}}, contexte)
-    assert "écho: salut" in sortie and "ne voit pas les images" in sortie
+    assert "écho: salut" in sortie and "image produite" in sortie
+    assert [chemin.suffix for chemin in contexte.images_produites] == [".png"]
     assert any("echo" in ligne for _, lignes in serveurs_connus() for ligne in lignes)
 
 

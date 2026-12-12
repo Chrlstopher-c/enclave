@@ -27,6 +27,7 @@ from backend.inference.planner.environnement import construire_environnement
 from backend.inference.planner.moteur import choisir_moteur, flash_attention_active, vram_apres_ejection
 from backend.inference.planner.paliers import NIVEAU_MINIMAL, Palier, niveau_minimum_pour_cause, palier
 from backend.inference.planner.plan import BudgetMemoire, EjectionRequise, PlanDeChargement, ValeurJustifiee
+from backend.inference.planner.vision import octets_reserves_vision
 from backend.inference.planner.postes_memoire import construire_budget
 from backend.inference.planner.reglages import (
     CadreCalcul,
@@ -170,6 +171,7 @@ def _preparer(demande: DemandeDeChargement, palier_actif: Palier,
     """Moteur, éjections, flash attention et format de cache — tout ce qui précède la répartition."""
     moteur_choisi, avertissements = choisir_moteur(demande.metadonnees, demande.profil, demande.preferences)
     vram_disponible, ejections = vram_apres_ejection(demande.profil)
+    vram_disponible = max(0, vram_disponible - octets_reserves_vision(demande.octets_projecteur))
     flash = flash_attention_active(demande.profil, demande.preferences, moteur_choisi.valeur)
     type_kv = resoudre_type_kv(demande.preferences, palier_actif)
     cadre = CadreCalcul(

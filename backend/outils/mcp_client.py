@@ -175,20 +175,31 @@ class ClientMCP:
         return [o for o in resultat.get("tools", []) if isinstance(o, dict) and o.get("name")]
 
     async def appeler(self, outil: str, arguments: dict[str, Any]) -> tuple[str, bool]:
-        """(texte rendu, en erreur ?). Les contenus non textuels sont décrits, jamais transmis."""
+        """(texte rendu, en erreur ?). Les images sont signalées ici ; `appeler_avec_images` les rend."""
+        texte, en_erreur, _ = await self.appeler_avec_images(outil, arguments)
+        return texte, en_erreur
+
+    async def appeler_avec_images(
+        self, outil: str, arguments: dict[str, Any],
+    ) -> tuple[str, bool, list[tuple[str, str]]]:
+        """(texte, en erreur ?, images as (type MIME, base64)). Les autres contenus non textuels sont décrits."""
         await self._initialiser()
         try:
             resultat = await self._transport.requete("tools/call", {"name": outil, "arguments": arguments})
         except ErreurMCP:
             self._pret = False  # session peut-être expirée : réinitialiser au prochain appel
             raise
-        morceaux = []
+        morceaux: list[str] = []
+        images: list[tuple[str, str]] = []
         for bloc in resultat.get("content", []):
             if isinstance(bloc, dict) and bloc.get("type") == "text":
                 morceaux.append(str(bloc.get("text", "")))
+            elif isinstance(bloc, dict) and bloc.get("type") == "image" and isinstance(bloc.get("data"), str):
+                images.append((str(bloc.get("mimeType", "image/png")), bloc["data"]))
+                morceaux.append("[image produite par l'outil]")
             elif isinstance(bloc, dict):
                 morceaux.append(f"[{bloc.get('type', 'contenu')} non affichable : le modèle ne voit pas les images]")
-        return "\n".join(morceaux), bool(resultat.get("isError"))
+        return "\n".join(morceaux), bool(resultat.get("isError")), images
 
 
 __all__ = ["ClientMCP", "ErreurMCP", "TransportHTTP", "TransportStdio"]

@@ -43,6 +43,8 @@ from backend.inference import plans_eprouves
 from backend.inference.engines_adapters.contrat import OccupationContexte
 from backend.inference.engines_adapters.traduction_plan import vers_cause_planificateur, vers_plan_moteur
 from backend.inference.planner import DemandeDeChargement, PlanDeChargement, degrader, planifier
+from backend.inference.projecteur import octets_projecteur
+from backend.models.storage import dossier_modele
 
 # Préfixe SANS `/api` : nginx réécrit `/api/(.*)` en `/$1` avant de proxifier vers ce backend
 # (docker/nginx.conf). Le conserver ici exposerait la route sous `/api/api/inference` côté
@@ -148,11 +150,17 @@ def _reponse_plan(plan: PlanDeChargement) -> ReponsePlan:
     )
 
 
+def _avec_projecteur(demande: DemandeDeChargement) -> DemandeDeChargement:
+    """Demande complétée de la taille du projecteur de vision posé à côté des poids (0 s'il n'y en a pas)."""
+    depot = demande.metadonnees.identifiant.split("::", 1)[0]
+    return demande.model_copy(update={"octets_projecteur": octets_projecteur(dossier_modele(depot))})
+
+
 @router.post("/planifier", response_model=ReponsePlan)
 def planifier_chargement(requete: RequetePlanification) -> ReponsePlan:
     """Calcule un plan sans rien charger : c'est ce que l'interface affiche avant de décider."""
     try:
-        return _reponse_plan(planifier(requete.demande))
+        return _reponse_plan(planifier(_avec_projecteur(requete.demande)))
     except EchoHubError as exc:
         raise _en_http(exc) from exc
 
@@ -162,7 +170,8 @@ def degrader_plan(requete: RequeteDegradation) -> ReponsePlan:
     """Rend un plan strictement plus conservateur après un échec de chargement."""
     cause = requete.cause if requete.cause is not None else superviseur.statut().cause
     try:
-        return _reponse_plan(degrader(requete.demande, requete.plan_echoue, vers_cause_planificateur(cause)))
+        demande = _avec_projecteur(requete.demande)
+        return _reponse_plan(degrader(demande, requete.plan_echoue, vers_cause_planificateur(cause)))
     except EchoHubError as exc:
         raise _en_http(exc) from exc
 
@@ -172,7 +181,8 @@ def _plan_moteur(requete: RequeteChargement) -> PlanChargement:
     if requete.plan is not None:
         return vers_plan_moteur(requete.plan, requete.chemin_modele)
     try:
-        plan = planifier(requete.demande)  # type: ignore[arg-type] - garanti non nul par le validateur
+        demande = _avec_projecteur(requete.demande)  # type: ignore[arg-type] - garanti non nul par le validateur
+        plan = planifier(demande)
     except EchoHubError as exc:
         raise _en_http(exc) from exc
     return vers_plan_moteur(plan, requete.chemin_modele)

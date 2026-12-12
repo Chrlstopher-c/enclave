@@ -127,6 +127,9 @@ class ContexteExecution(BaseModel):
     hybride: bool = False
     # Session locale confinée (Noctis) : `garde_fous` refuse les sorties réseau avant exécution.
     confinee: bool = False
+    # Images produites par l'appel en cours (rendu, fichier montré, bac) : la boucle les rend au modèle, en
+    # entrée visuelle, juste après le résultat texte. Liste mutable à dessein, vidée après chaque appel.
+    images_produites: list[Path] = Field(default_factory=list)
 
 
 class EchecOutil(Exception):
