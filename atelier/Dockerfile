@@ -44,6 +44,19 @@ ENV RUSTUP_HOME=/usr/local/rustup \
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable \
     && rustc --version && cargo --version
 
+# Blender (outil `blender`) : binaire officiel, version fixée ici. Rendu CPU seulement — le GPU est pris par
+# le LLM, et Eevee exige OpenGL : l'agent doit régler Cycles sur CPU ou Workbench. ffmpeg sert aux sorties
+# vidéo qui ne passent pas par le moteur de Blender. Les bibliothèques X/EGL sont celles que le binaire charge
+# même en mode `-b`.
+ARG BLENDER_VERSION=5.3.1
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+        libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libegl1 libgl1 libxext6 libdbus-1-3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL "https://download.blender.org/release/Blender$(echo "$BLENDER_VERSION" | cut -d. -f1,2)/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+        | tar -xJ -C /opt \
+    && ln -s "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender \
+    && blender --version
+
 # Ubuntu 24.04 marque l'environnement Python comme « externally managed » (PEP 668) et refuse
 # `pip install` global sans `--break-system-packages`. L'agent, lui, tape `pip install <pkg>` sans
 # ce drapeau : retirer le marqueur lui rend ce réflexe fonctionnel. Assumé — l'atelier est jetable

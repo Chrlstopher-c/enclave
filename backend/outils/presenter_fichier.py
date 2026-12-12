@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import mimetypes
 from typing import Any
+from urllib.parse import urlsplit
 
 from loguru import logger
 
@@ -39,8 +40,16 @@ _SCHEMA: dict[str, Any] = {
                 "created in this conversation."
             ),
         },
+        "url": {
+            "type": "string",
+            "description": (
+                "A web link (https:// or http://) shown as a clickable card, for a page on the internet. "
+                "Use it instead of `fichier_id`; never invent a link."
+            ),
+        },
     },
-    "required": ["fichier_id"],
+    # Exactement une des deux cibles, dite par le schéma (même forme que `executer_python`).
+    "anyOf": [{"required": ["fichier_id"]}, {"required": ["url"]}],
 }
 
 DESCRIPTION = DescriptionOutil(
@@ -56,8 +65,11 @@ DESCRIPTION = DescriptionOutil(
     # — `nom`, `fichier`, `chemin`. Refuser l'appel pour ce motif reviendrait à perdre une
     # présentation dont la cible est parfaitement identifiée. Voir `DescriptionOutil.normaliser`.
     alias={
-        alias: "fichier_id"
-        for alias in ("nom", "nom_fichier", "fichier", "chemin", "name", "filename", "file", "path", "id")
+        **{
+            alias: "fichier_id"
+            for alias in ("nom", "nom_fichier", "fichier", "chemin", "name", "filename", "file", "path", "id")
+        },
+        **{alias: "url" for alias in ("lien", "link", "href")},
     },
 )
 
@@ -71,12 +83,16 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
     — le rendre visible ici fuiterait un fichier vers une conversation qui n'y a pas droit, même
     discipline que `service.lier_fichiers_au_message`.
     """
+    lien = str(arguments.get("url", "")).strip()
+    if lien:
+        return _lien(lien)
     reference = str(arguments.get("fichier_id", "")).strip()
     if not reference:
         raise EchecOutil(
-            "Failed: `presenter_fichier` was called without `fichier_id`.\n"
+            "Failed: `show_file` was called without `fichier_id` or `url`.\n"
             "Required argument, in the SAME call:\n"
             "  fichier_id = the file name you created, or the id returned when it was written\n"
+            "  url = a web link, for a page on the internet\n"
             "Re-send the call once, with the value inline."
         )
     try:
@@ -100,6 +116,13 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
             "origine": fichier.origine,
         }
     )
+
+
+def _lien(lien: str) -> str:
+    """Un lien web rendu en JSON pour le frontend (`{"url", "lien": true}`). Lève si le schéma n'est pas http(s)."""
+    if urlsplit(lien).scheme not in ("http", "https") or not urlsplit(lien).netloc:
+        raise EchecOutil(f"Failed: `{lien}` is not a web link. Use a URL starting with https:// or http://.")
+    return json.dumps({"url": lien, "lien": True})
 
 
 def _resoudre(contexte: ContexteExecution, reference: str) -> FichierConversation:

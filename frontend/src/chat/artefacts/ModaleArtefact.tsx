@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Modal } from '../../shared/design';
-import { chargerTexteFichier } from '../api/fichiers-api';
+import { chargerTexteFichier, urlFichier } from '../api/fichiers-api';
 import { messageErreur } from '../api/client';
 import { chargerLimitesBac } from '../api/limites-api';
 import { journal } from '../api/journal';
 import { BlocCode } from '../markdown/BlocCode';
 import type { ArtefactPresente } from './detection';
 import { InterrupteurVue, type VueArtefact } from './InterrupteurVue';
-import { decrireLangage } from './langage';
+import { decrireLangage, typeDeMedia, type TypeMedia } from './langage';
 
 interface EtatContenu {
   texte: string;
@@ -92,6 +92,33 @@ function CorpsApercu({ etat }: { etat: EtatContenu }): ReactElement {
   );
 }
 
+/*
+ * Fichier binaire rendu par le navigateur lui-même (image, vidéo, audio, PDF) : le lecteur natif lit l'URL
+ * de service du fichier, sans passer par le texte. Un PDF produit par le modèle reste un document non fiable :
+ * il est affiché dans un `object` (pas de contexte de l'application partagé avec son code).
+ */
+function CorpsMedia({ media, fichierId, nom }: { media: TypeMedia; fichierId: string; nom: string }): ReactElement {
+  const url = urlFichier(fichierId);
+  switch (media) {
+    case 'image':
+      return <img src={url} alt={nom} className="max-h-[60dvh] w-full object-contain" data-testid="apercu-media" />;
+    case 'video':
+      return <video src={url} controls className="max-h-[60dvh] w-full" data-testid="apercu-media" />;
+    case 'audio':
+      return <audio src={url} controls className="w-full" data-testid="apercu-media" />;
+    case 'pdf':
+      return (
+        <object
+          data={url}
+          type="application/pdf"
+          aria-label={nom}
+          className="h-[60dvh] w-full rounded-sm border border-border"
+          data-testid="apercu-media"
+        />
+      );
+  }
+}
+
 function NoteLimites({ texte }: { texte: string }): ReactElement | null {
   if (texte === '') {
     return null;
@@ -116,7 +143,8 @@ export interface ModaleArtefactProps {
 export function ModaleArtefact({ artefact, ouvert, onFermer }: ModaleArtefactProps): ReactElement {
   const [vue, setVue] = useState<VueArtefact>('code');
   const { langage, apercuPossible, raisonAbsenceApercu } = decrireLangage(artefact.nom_affiche, artefact.type_mime);
-  const contenu = useContenuFichier(artefact.fichier_id, ouvert);
+  const media = typeDeMedia(artefact.type_mime);
+  const contenu = useContenuFichier(artefact.fichier_id, ouvert && media === null);
   const limites = useLimitesBac(artefact.origine === 'modele', ouvert);
 
   // Un artefact sans aperçu ne doit jamais rester bloqué sur une vue qu'il ne peut plus servir —
@@ -135,15 +163,23 @@ export function ModaleArtefact({ artefact, ouvert, onFermer }: ModaleArtefactPro
       size="lg"
       expansible
       actionsEntete={
-        <InterrupteurVue
-          vue={vue}
-          onChanger={setVue}
-          apercuPossible={apercuPossible}
-          raisonAbsenceApercu={raisonAbsenceApercu}
-        />
+        media !== null ? undefined : (
+          <InterrupteurVue
+            vue={vue}
+            onChanger={setVue}
+            apercuPossible={apercuPossible}
+            raisonAbsenceApercu={raisonAbsenceApercu}
+          />
+        )
       }
     >
-      {vue === 'code' ? <CorpsCode etat={contenu} langage={langage} /> : <CorpsApercu etat={contenu} />}
+      {media !== null ? (
+        <CorpsMedia media={media} fichierId={artefact.fichier_id} nom={artefact.nom_affiche} />
+      ) : vue === 'code' ? (
+        <CorpsCode etat={contenu} langage={langage} />
+      ) : (
+        <CorpsApercu etat={contenu} />
+      )}
       <NoteLimites texte={limites} />
     </Modal>
   );

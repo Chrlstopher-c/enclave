@@ -53,3 +53,23 @@ export function decrireLangage(nomAffiche: string, typeMime: string): Descriptio
   const raison = langage === 'py' ? RAISON_PYTHON : RAISON_GENERIQUE;
   return { langage, apercuPossible: false, raisonAbsenceApercu: raison };
 }
+
+/** Nature d'affichage d'un fichier binaire rendu tel quel par le navigateur ; `null` = texte (code, aperçu). */
+export type TypeMedia = 'image' | 'video' | 'audio' | 'pdf';
+
+/** Dérivé du type MIME validé côté backend (`backend/fichiers/politique.py`), jamais du nom fourni. */
+export function typeDeMedia(typeMime: string): TypeMedia | null {
+  if (typeMime === 'application/pdf') {
+    return 'pdf';
+  }
+  if (typeMime.startsWith('image/') && typeMime !== 'image/svg+xml') {
+    return 'image';
+  }
+  if (typeMime.startsWith('video/')) {
+    return 'video';
+  }
+  if (typeMime.startsWith('audio/')) {
+    return 'audio';
+  }
+  return null;
+}

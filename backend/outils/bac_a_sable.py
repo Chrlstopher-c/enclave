@@ -233,15 +233,18 @@ def executer_code_confine(code: str, racine_bac: Path) -> ResultatExecution:
     return _depuis_reponse(reponse)
 
 
-def executer_commande_confinee(commande: str, racine_bac: Path) -> ResultatExecution:
+def executer_commande_confinee(
+    commande: str, racine_bac: Path, timeout_s: int = TIMEOUT_COMMANDE_SECONDES
+) -> ResultatExecution:
     """Exécute une commande shell dans l'atelier, sous le dossier de travail de la conversation. Ne lève jamais.
 
     Même atelier, même dossier que le code Python : ce que l'un installe ou écrit, l'autre le voit.
+    `timeout_s` : délai propre à l'appelant (le rendu Blender dure bien plus qu'une commande ordinaire).
     """
     preparer_bac(racine_bac)
     try:
         racine, sous_dossier = emplacement_atelier(racine_bac)
-        reponse = _executer_commande_atelier(commande, sous_dossier, TIMEOUT_COMMANDE_SECONDES, racine)
+        reponse = _executer_commande_atelier(commande, sous_dossier, timeout_s, racine)
     except AtelierInjoignable as exc:
         return _repli(exc)
     return _depuis_reponse(reponse)

@@ -25,7 +25,7 @@ PRE_REMPLISSAGE = "\x00pre-remplissage"
 OUTILS_ECRITURE = frozenset({"ecrire_fichier", "ecrire_fichiers", "modifier_fichier", "confier_a_haiku",
                              "deleguer_code"})
 # Outils qui exécutent : ils valent vérification, réussis ou non.
-OUTILS_EXECUTION = frozenset({"executer_commande", "executer_python", "serveur_fond"})
+OUTILS_EXECUTION = frozenset({"executer_commande", "executer_python", "serveur_fond", "executer_blender"})
 
 
 class Harnais(BaseModel):

@@ -267,6 +267,11 @@ message assistant : c'est un événement de système, rendu distinct et sobre
   déclarés qu'après recherche, par conversation (`registre.outils_differes()`).
 - **Disponibilité** (`registre.descriptions(actifs, hybride=, conversation_id=)`) : la délégation exige `hybride=True` ;
   la recherche web n'est déclarée que si la sonde SearXNG répond (cache 5 min).
+- **Blender** (`blender.py`, nom public `blender`, interne `executer_blender`) : `blender -b --python-expr <script>` dans
+  l'atelier, bac de la conversation ; rendu CPU (Cycles CPU ou Workbench). Fichiers produits balayés et déposés comme
+  `executer_python`. Le binaire est dans `atelier/Dockerfile` (`BLENDER_VERSION`). Fiche : `docs/fonctions/blender.md`.
+- **Présenter** (`presenter_fichier`, nom public `show_file`) : `fichier_id` (fichier du bac) OU `url` (lien web http/https,
+  carte cliquable). Le navigateur rend image, vidéo, audio et PDF directement ; code et HTML passent par le texte.
 
 ## Stack
 

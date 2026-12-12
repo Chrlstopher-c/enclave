@@ -13,7 +13,14 @@
 
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
-import { CarteArtefact, CarteVersionArtefact, artefactDepuisSegment, versionDepuisSegment } from '../artefacts';
+import {
+  CarteArtefact,
+  CarteLien,
+  CarteVersionArtefact,
+  artefactDepuisSegment,
+  lienDepuisSegment,
+  versionDepuisSegment,
+} from '../artefacts';
 import { RenduMarkdown } from '../markdown';
 import { BlocRaisonnement } from './BlocRaisonnement';
 import { BlocReflexion } from './BlocReflexion';
@@ -62,6 +69,10 @@ function Action({ segment, actif }: { readonly segment: SegmentRaisonnement; rea
   const artefact = artefactDepuisSegment(segment);
   if (artefact !== null) {
     return <div className="py-1.5"><CarteArtefact artefact={artefact} /></div>;
+  }
+  const lien = lienDepuisSegment(segment);
+  if (lien !== null) {
+    return <div className="py-1.5"><CarteLien lien={lien} /></div>;
   }
   const appel = lireAppel(segment.texte, actif && !segment.complet);
   if (appel === null) {

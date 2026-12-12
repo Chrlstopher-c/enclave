@@ -23,6 +23,7 @@ from backend.outils.contrat import (
     LONGUEUR_RESULTAT_MAX, ContexteExecution, DescriptionOutil, EchecOutil, Outil, ResultatOutil, tronque_debut_fin,
 )
 from backend.outils.creer_artefact import OUTIL as OUTIL_ARTEFACT
+from backend.outils.blender import OUTIL as OUTIL_BLENDER
 from backend.outils.confier_a_haiku import OUTIL as OUTIL_HAIKU
 from backend.outils.deleguer_code import OUTIL as OUTIL_DELEGUER
 from backend.outils.ecriture_groupee import OUTIL as OUTIL_ECRIRE_GROUPE
@@ -57,6 +58,7 @@ _OUTILS: dict[str, Outil] = {
     OUTIL_LISTER.nom: OUTIL_LISTER,
     OUTIL_CHERCHER.nom: OUTIL_CHERCHER,
     OUTIL_PYTHON.nom: OUTIL_PYTHON,
+    OUTIL_BLENDER.nom: OUTIL_BLENDER,
     OUTIL_COMMANDE.nom: OUTIL_COMMANDE,
     OUTIL_SERVEUR_FOND.nom: OUTIL_SERVEUR_FOND,
     OUTIL_HAIKU.nom: OUTIL_HAIKU,
@@ -83,6 +85,7 @@ _GROUPES: dict[str, str] = {
     "lister_fichiers": "fichiers",
     "chercher_dans_fichiers": "fichiers",
     "executer_python": "execution",
+    "executer_blender": "execution",
     "executer_commande": "execution",
     "serveur_fond": "execution",
     "deleguer_code": "execution",

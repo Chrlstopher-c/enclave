@@ -81,6 +81,7 @@ côté consommateur · `adaptation_inference.py` branchement du domaine voisin �
 | `bac_a_sable.py` | Lanceur confiné : rlimits → setgid → setuid, résolution de chemin bornée au bac |
 | `balayage_bac.py` | Enregistre dans le magasin `fichiers` ce que le bac contient de nouveau |
 | `presenter_fichier.py` | Le modèle désigne un fichier, l'utilisateur le voit en carte cliquable |
+| `blender.py` | Blender en fond (bpy) dans l'atelier : rendus, animations, exports CPU |
 | `api.py` | Routes du harnais |
 
 ### `fichiers/` (17) — magasin des pièces jointes et des productions

@@ -101,6 +101,8 @@ _CONSEILS = {
                       "use it before saying a capability is missing.",
     "serveur_fond": "`serveur_fond` runs what never exits (dev server, API) — never `executer_commande` for that.",
     "suivre_taches": "`suivre_taches`: for more than two steps, write the plan first; one item `in_progress` at a time.",
+    "executer_blender": "`blender` runs bpy in the workshop and writes the files it renders or exports into this folder: "
+               "show them afterwards with `show_file`. CPU rendering only (CYCLES on CPU, or BLENDER_WORKBENCH).",
     "presenter_fichier": "`presenter_fichier` shows a file a tool produced here or the user attached; saying \"here is "
                          "the file\" shows nothing. It never introduces you: answer in text.",
     "creer_artefact": "`creer_artefact` creates and shows a page, diagram or document in one call; to correct it, call "

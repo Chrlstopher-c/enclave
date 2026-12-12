@@ -7,14 +7,18 @@
  */
 
 export { CarteArtefact, type CarteArtefactProps } from './CarteArtefact';
+export { CarteLien, type CarteLienProps } from './CarteLien';
 export { ModaleArtefact, type ModaleArtefactProps } from './ModaleArtefact';
 export {
   artefactDepuisAppel,
   artefactDepuisSegment,
+  lienDepuisAppel,
+  lienDepuisSegment,
   versionDepuisAppel,
   versionDepuisSegment,
   TYPES_ARTEFACT,
   type ArtefactPresente,
+  type LienPresente,
   type OrigineArtefact,
   type TypeArtefact,
   type VersionArtefact,

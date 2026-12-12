@@ -59,3 +59,13 @@ export function IconeFichier(): ReactElement {
     </Cadre>
   );
 }
+
+/** Maillon de chaîne — lien web. */
+export function IconeLien(): ReactElement {
+  return (
+    <Cadre>
+      <path d="M6.5 9.5a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.7.7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M9.5 6.5a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l.7-.7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </Cadre>
+  );
+}

@@ -60,6 +60,48 @@ export function artefactDepuisAppel(appel: AppelOutil): ArtefactPresente | null 
   }
 }
 
+/** Lien web désigné par `show_file` (argument `url`) — jamais un schéma autre que http(s). */
+export interface LienPresente {
+  readonly url: string;
+}
+
+function lienValide(valeur: unknown): LienPresente | null {
+  if (typeof valeur !== 'object' || valeur === null) {
+    return null;
+  }
+  const url = (valeur as Record<string, unknown>)['url'];
+  if (typeof url !== 'string' || (valeur as Record<string, unknown>)['lien'] !== true) {
+    return null;
+  }
+  try {
+    const protocole = new URL(url).protocol;
+    return protocole === 'https:' || protocole === 'http:' ? { url } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lien désigné par un appel COMPLET et réussi de `show_file` ; `null` sinon. */
+export function lienDepuisAppel(appel: AppelOutil): LienPresente | null {
+  if (!annonce(appel.entree, NOMS_OUTIL) || !appel.termine) {
+    return null;
+  }
+  try {
+    return lienValide(JSON.parse(appel.sortie));
+  } catch {
+    return null;
+  }
+}
+
+/** Lien désigné par un segment d'outil ; `null` sinon. */
+export function lienDepuisSegment(segment: SegmentRaisonnement): LienPresente | null {
+  if (segment.convention !== 'outil') {
+    return null;
+  }
+  const appel = decouperAppel(segment.texte);
+  return appel === null ? null : lienDepuisAppel(appel);
+}
+
 /** Même détection, à partir du segment de raisonnement complet — ce que `ReponseModele` manipule. */
 export function artefactDepuisSegment(segment: SegmentRaisonnement): ArtefactPresente | null {
   if (segment.convention !== 'outil') {

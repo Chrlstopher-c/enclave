@@ -38,7 +38,8 @@ _TABLE: dict[str, tuple[str, dict[str, str]]] = {
     "serveur_fond": ("background_process", {"nom": "name", "commande": "command", "lignes": "lines"}),
     # `show_file` et non `present_file` : sur « présente-toi », le modèle appelait l'outil avec un identifiant inventé
     # (constaté le 2026-11-13 sur Ornith IQ3_M). L'ancien nom reste accepté en entrée (réflexes plus bas).
-    "presenter_fichier": ("show_file", {"fichier_id": "file_id"}),
+    "presenter_fichier": ("show_file", {"fichier_id": "file_id", "url": "url"}),
+    "executer_blender": ("blender", {}),
     "mcp_outils": ("mcp_list_tools", {"serveur": "server", "outil": "tool"}),
     "mcp_appeler": ("mcp_call_tool", {"serveur": "server", "outil": "tool"}),
     "chercher_outil": ("tool_search", {"requete": "query"}),
