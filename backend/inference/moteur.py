@@ -16,6 +16,7 @@ from backend.inference.engines_adapters.contrat import MessageChat
 from backend.inference.entree import (
     contexte_execution,
     messages_depuis,
+    modele_servi,
     options_depuis,
     outils_demandes,
     socle_outils_json,
@@ -31,7 +32,7 @@ class MoteurChat:
 
     async def mesurer_occupation(self, messages: object) -> Any:
         """Occupation de la fenêtre pour CES messages ET les définitions d'outils envoyées avec."""
-        historique: list[MessageChat] = messages_depuis(messages)
+        historique: list[MessageChat] = messages_depuis(messages, modele_servi())
         return await superviseur.compter_contexte(socle_outils_json(), historique)
 
     async def resumer(
@@ -48,7 +49,7 @@ class MoteurChat:
         from backend.inference import consignes
         from backend.outils import format_moteur
 
-        messages = messages_depuis(getattr(requete, "messages", None))
+        messages = messages_depuis(getattr(requete, "messages", None), modele_servi())
         options = options_depuis(getattr(requete, "parametres", None))
         contexte = contexte_execution(requete)
         outils = format_moteur(outils_demandes(requete), hybride=contexte.hybride,

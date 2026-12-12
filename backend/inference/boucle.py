@@ -17,9 +17,9 @@ from backend.inference.compaction_boucle import compacter_si_besoin, demarrer
 from backend.inference.diffusion import diffuser_sans_outils, diffuser_tour
 from backend.inference.engines_adapters import superviseur
 from backend.inference.engines_adapters.contrat import MessageChat, OptionsGeneration
-from backend.inference.entree import socle_outils_json, taches
+from backend.inference.entree import modele_servi, socle_outils_json, taches
 from backend.inference.harnais import DEFAUT, EtatBoucle, budget_epuise
-from backend.inference.harnais_outils import BALISE_FIN_ETAPE, _sans_appels_outils, sans_reflexion_passee
+from backend.inference.harnais_outils import BALISE_FIN_ETAPE, _sans_appels_outils, reflexion_passee_du_modele
 from backend.inference.hygiene_historique import pour_le_modele
 from backend.inference.relances import consigne_de_relance, rearmer, relancer, retirer_relances
 from backend.inference.reprise import AVERTISSEMENT_FENETRE_PLEINE
@@ -141,9 +141,14 @@ def _couper_boucle_texte(messages: list[MessageChat], etat: EtatBoucle) -> bool:
         logger.warning("Boucle de texte récidivante ({} coupures) : clôture.", etat.coupures_boucle)
         return False
     tronque = pour_le_modele(boucle_texte.tronquer(etat.texte_recu, bloc))
-    messages[:] = [*sans_reflexion_passee(messages), MessageChat(role="assistant", content=tronque),
+    messages[:] = [*_sans_reflexion(messages), MessageChat(role="assistant", content=tronque),
                    voix.message(boucle_texte.consigne(bloc))]
     return True
+
+
+def _sans_reflexion(messages: list[MessageChat]) -> list[MessageChat]:
+    """Réflexion passée selon le modèle servi : même règle que la reconstruction de l'historique (`entree`)."""
+    return reflexion_passee_du_modele(messages, modele_servi())
 
 
 async def _tour_avec_appels(
@@ -152,7 +157,7 @@ async def _tour_avec_appels(
     """Le tour d'assistant porte ses appels (sans balisage), puis les appels sont joués."""
     yield {"texte": BALISE_FIN_ETAPE}
     messages[:] = [
-        *sans_reflexion_passee(retirer_relances(messages, etat)),
+        *_sans_reflexion(retirer_relances(messages, etat)),
         MessageChat(role="assistant", content=pour_le_modele(_sans_appels_outils(etat.texte_recu)),
                     tool_calls=appels_natifs(appels, etat)),
     ]

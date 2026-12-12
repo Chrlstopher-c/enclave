@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 
+from backend.inference.engines_adapters import sobriete_reflexion
 from backend.inference.engines_adapters.contrat import MessageChat, separer_raisonnement
 
 # Raisonnement ouvert par `<think>` jusqu'à sa fermeture ou la fin du texte ; ou, sans ouverture (le modèle
@@ -188,6 +189,7 @@ def sans_reflexion_passee(messages: list[MessageChat]) -> list[MessageChat]:
     retraitait tout le prompt, et la réflexion passée gonflait le contexte (le modèle la relisait et la
     paraphrasait). Ici seule la réflexion du tour à venir existera : le tour le plus récent garde la
     sienne jusqu'à ce qu'un nouveau tour la remplace. Recherche du 2026-10-02, carte Qwen3.6.
+    Qwen 4 garde sa réflexion : voir `reflexion_passee_du_modele`, qui choisit entre les deux.
     """
     nettoyes: list[MessageChat] = []
     for message in messages:
@@ -196,3 +198,14 @@ def sans_reflexion_passee(messages: list[MessageChat]) -> list[MessageChat]:
             message = message.model_copy(update={"content": visible.strip()})
         nettoyes.append(message)
     return nettoyes
+
+
+def reflexion_passee_du_modele(messages: list[MessageChat], modele: str) -> list[MessageChat]:
+    """Réflexion des tours passés selon le modèle servi, la MÊME règle à la reconstruction et dans la boucle.
+
+    Qwen 4 garde la sienne : son gabarit (`preserve_thinking`) la relit, et l'effacer change le préfixe
+    déjà en cache à chaque tour. Les autres modèles ne la reçoivent pas (voir `sans_reflexion_passee`).
+    """
+    if sobriete_reflexion.reflexion_libre(modele):
+        return messages
+    return sans_reflexion_passee(messages)

@@ -67,6 +67,9 @@ def deplier(texte: str) -> list[Segment]:
     return segments
 
 
+_BALISES_REFLEXION = ("<think>", "</think>")
+
+
 def _sans_redites(prose: str, vus: set[str]) -> str:
     """Paragraphes déjà dits dans ce message retirés : une boucle enregistrée ne doit pas resservir de modèle.
 
@@ -76,7 +79,8 @@ def _sans_redites(prose: str, vus: set[str]) -> str:
     gardes = []
     for paragraphe in prose.split("\n"):
         cle = " ".join(paragraphe.lower().split())
-        if cle and cle in vus:
+        # Les balises de réflexion reviennent dans chaque bloc : les retirer casse la réflexion suivante.
+        if cle and cle in vus and cle not in _BALISES_REFLEXION:
             continue
         vus.add(cle)
         gardes.append(paragraphe)

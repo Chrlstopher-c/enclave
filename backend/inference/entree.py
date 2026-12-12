@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from backend.inference.engines_adapters import superviseur
 from backend.inference.engines_adapters.contrat import (
     MessageChat,
     OptionsGeneration,
@@ -17,7 +18,7 @@ from backend.inference.engines_adapters.contrat import (
     PartieImageChemin,
     PartieTexte,
 )
-from backend.inference.harnais_outils import _sans_appels_outils
+from backend.inference.harnais_outils import _sans_appels_outils, reflexion_passee_du_modele
 from backend.inference.hygiene_historique import pour_le_modele
 from backend.inference.memoire_travail import Segment, budgeter, deplier
 
@@ -47,9 +48,16 @@ def options_depuis(parametres: object) -> OptionsGeneration:
     )
 
 
-def messages_depuis(messages: object) -> list[MessageChat]:
+def modele_servi() -> str:
+    """Nom du modèle chargé, ou `""` s'il n'y en a pas (un superviseur de test ne l'expose pas)."""
+    statut = getattr(superviseur, "statut", None)
+    return (statut().modele or "") if callable(statut) else ""
+
+
+def messages_depuis(messages: object, modele: str = "") -> list[MessageChat]:
     """Messages de la conversation au format des moteurs. Les blocs d'outils passés sont dépliés, les plus récents
-    entiers dans un budget (`memoire_travail`) ; les résultats du tour en cours sont ajoutés par la boucle."""
+    entiers dans un budget (`memoire_travail`) ; les résultats du tour en cours sont ajoutés par la boucle.
+    La réflexion passée suit la même règle que la boucle (`reflexion_passee_du_modele`)."""
     lus: list[tuple[Segment, object]] = []
     for message in messages or ():
         role = getattr(message, "role", None)
@@ -62,8 +70,9 @@ def messages_depuis(messages: object) -> list[MessageChat]:
         pieces = getattr(message, "pieces", None) or ()
         lus.extend((segment, pieces if rang == 0 else ()) for rang, segment in enumerate(segments(role, contenu)))
     budgetes = budgeter([segment for segment, _ in lus])
-    return [MessageChat(role=segment.role, content=contenu_moteur(segment.contenu, pieces))
-            for segment, (_, pieces) in zip(budgetes, lus)]
+    rendus = [MessageChat(role=segment.role, content=contenu_moteur(segment.contenu, pieces))
+              for segment, (_, pieces) in zip(budgetes, lus)]
+    return reflexion_passee_du_modele(rendus, modele)
 
 
 def segments(role: str, contenu: object) -> list[Segment]:
