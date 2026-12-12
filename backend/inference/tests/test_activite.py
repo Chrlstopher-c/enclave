@@ -71,3 +71,13 @@ def test_arguments_partiels_lisibles_xml_et_json() -> None:
     assert parametres_partiels(xml) == {"commande": "pytest -q | tail -2"}
     ecriture = '{"chemin": "b.py", "contenu": "x = \\"a\\"\\nprint(x'
     assert parametres_partiels(ecriture) == {"chemin": "b.py", "contenu": 'x = "a"\nprint(x'}
+
+
+def test_jetons_generes_finissent_la_relecture() -> None:
+    from backend.inference.activite import SuiviActivite
+
+    suivi = SuiviActivite()
+    suivi.relecture({"processed": 10, "total": 100, "cache": 0})
+    assert suivi.phase == "lecture"
+    suivi.compter(5, progression=True)
+    assert suivi.phase != "lecture" and suivi.lecture is None

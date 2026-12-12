@@ -177,6 +177,9 @@ class SuiviActivite:
             self._progression_vue = True
         elif self._progression_vue:
             return
+        if self.phase == "lecture" and nombre > 0:  # un jeton généré : la relecture est finie, même sans texte visible
+            self.lecture = None
+            self.phase = "reflexion" if self._dans_reflexion else "texte"
         maintenant = time.monotonic()
         self.jetons += nombre
         self._horodatages.append((maintenant, nombre))
