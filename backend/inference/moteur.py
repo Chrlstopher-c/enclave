@@ -49,7 +49,8 @@ class MoteurChat:
         from backend.inference import consignes
         from backend.outils import format_moteur
 
-        messages = messages_depuis(getattr(requete, "messages", None), modele_servi())
+        messages = messages_depuis(getattr(requete, "messages", None), modele_servi(),
+                                   getattr(requete, "modele_precedent", None))
         options = options_depuis(getattr(requete, "parametres", None))
         contexte = contexte_execution(requete)
         outils = format_moteur(outils_demandes(requete), hybride=contexte.hybride,
@@ -63,6 +64,8 @@ class MoteurChat:
                     yield {"texte": etape["texte"]}
                 elif "activite" in etape:
                     yield {"activite": etape["activite"]}
+                elif "modele_tour" in etape:
+                    yield {"modele_tour": etape["modele_tour"]}
         finally:
             consignes.jeter(contexte.conversation_id)
         ecoule = time.monotonic() - debut

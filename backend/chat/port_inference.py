@@ -85,6 +85,9 @@ class RequeteGeneration(BaseModel):
     hybride: bool = False
     # Session locale confinée : la garde réseau des outils s'applique à cette génération.
     confinee: bool = False
+    # Messages EXACTS du tour précédent (`chat.prefixe_modele`), opaques pour `chat` : `messages` ne porte alors
+    # que la suite. `None` = historique reconstruit depuis le texte, comme avant.
+    modele_precedent: list[dict[str, Any]] | None = None
 
 
 class OccupationContexte(BaseModel):
@@ -139,7 +142,18 @@ class ActiviteGeneration(BaseModel):
     activite: dict[str, Any]
 
 
-ElementFlux = FragmentTexte | StatistiquesGeneration | ActiviteGeneration
+class ModeleTour(BaseModel):
+    """Messages exacts d'un tour (dernier appel et sa réponse), sérialisés par `inference` et stockés par `chat`.
+
+    Opaques pour `chat` : il les persiste et les rend tels quels au tour suivant, sans les interpréter.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[dict[str, Any]]
+
+
+ElementFlux = FragmentTexte | StatistiquesGeneration | ActiviteGeneration | ModeleTour
 
 
 @runtime_checkable

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-from backend.chat import annulation, compaction, depot, diffusion, effacement, port_inference
+from backend.chat import annulation, compaction, depot, diffusion, effacement, port_inference, prefixe_modele
 from backend.chat.profils import outils_de_generation
 from backend.commandes.progression import ProgressionCompaction, activite_compaction, battements
 from backend.chat.annulation import GenerationActive
@@ -50,6 +50,7 @@ from backend.chat.port_inference import (
     ActiviteGeneration,
     FragmentTexte,
     MessageInference,
+    ModeleTour,
     PieceJointe,
     RequeteGeneration,
     StatistiquesGeneration,
@@ -109,6 +110,7 @@ class _EtatFlux:
     tokens_generes: int | None = None
     tokens_par_seconde: float | None = None
     interrompu: bool = False
+    modele_tour: list[dict[str, Any]] | None = None
 
     def duree_ms(self) -> int:
         return max(0, round((time.perf_counter() - self.debut) * 1000))
@@ -276,6 +278,7 @@ class _ContexteConstruit:
     projet: str | None = None
     hybride: bool = False
     confinee: bool = False
+    precedent: list[dict[str, Any]] | None = None
 
 
 def _preparation(
@@ -293,7 +296,7 @@ def _preparation(
     requete = RequeteGeneration(
         messages=contexte.messages, parametres=parametres, modele_id=modele_id,
         conversation_id=conversation_id, outils_actifs=contexte.outils_actifs, projet=contexte.projet,
-        hybride=contexte.hybride, confinee=contexte.confinee,
+        hybride=contexte.hybride, confinee=contexte.confinee, modele_precedent=contexte.precedent,
     )
     return PreparationGeneration(
         conversation_id=conversation_id,
@@ -317,6 +320,8 @@ def _construire_contexte(
     conversation_id: str,
     reglages: ReglagesConversation,
     ancre: str | None,
+    *,
+    prefixe: bool = True,
 ) -> _ContexteConstruit:
     """Assemble prompt système + chemin jusqu'à l'ancre, en messages, jamais en tokens estimés.
 
@@ -325,7 +330,8 @@ def _construire_contexte(
 
     Rend aussi le socle (`entete`) et les `ancres` — chaque message d'historique avec son identité
     réelle en base —, matériau que la compaction consomme pour couper à un point qui survit au
-    rechargement. La requête moteur, elle, reste le socle suivi des messages, exactement comme avant.
+    rechargement. La requête moteur, elle, reste le socle suivi des messages, exactement comme avant ; avec un
+    préfixe stocké (`prefixe_modele`), elle ne porte que la suite, et le préfixe part à part.
     """
     historique = _historique_branche(conversation_id, reglages, ancre)
     entete = _socle_outils(reglages)
@@ -344,22 +350,28 @@ def _construire_contexte(
         for message in historique
         if message.role != "system" and message.contenu.strip()
     ]
+    # Préfixe stocké : le moteur relit déjà le tour précédent tel quel ; on ne lui envoie que la suite.
+    precedent, suite = (prefixe_modele.prefixe_stocke(conversation_id, historique, entete) if prefixe
+                        else (None, historique))
+    ids_suite = {message.id for message in suite}
+    if precedent is not None and not any(ancre.id in ids_suite for ancre in ancres):
+        precedent = None  # rien à envoyer en plus du préfixe : reconstruction complète, comme avant
     messages: list[MessageInference] = []
-    if entete.strip():
+    if precedent is None and entete.strip():
         messages.append(MessageInference(role="system", contenu=entete))
-    messages.extend(ancre.message for ancre in ancres)
+    messages.extend(ancre.message for ancre in ancres if precedent is None or ancre.id in ids_suite)
     if not messages:
         # Le port exige au moins un message : une erreur métier lisible vaut mieux qu'une
         # ValidationError remontée en 500 depuis la couche HTTP.
         raise BrancheInvalide("Aucun contenu exploitable en amont de ce point.")
     return _ContexteConstruit(entete=entete, ancres=ancres, messages=messages,
                               outils_actifs=outils_de_generation(reglages), projet=reglages.projet,
-                              hybride=reglages.hybride, confinee=reglages.confinee)
+                              hybride=reglages.hybride, confinee=reglages.confinee, precedent=precedent)
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:
     """Contexte tel qu'il partirait au moteur pour la branche qui finit à `feuille` (compaction manuelle)."""
-    return _construire_contexte(conversation_id, depot.lire_reglages(conversation_id), feuille)
+    return _construire_contexte(conversation_id, depot.lire_reglages(conversation_id), feuille, prefixe=False)
 
 
 def _socle_outils(reglages: ReglagesConversation) -> str:
@@ -518,7 +530,10 @@ async def _compacter_si_besoin(
         logger.warning("Compaction non tentée sur {} ({}) : contexte inchangé.",
                        preparation.conversation_id, exc)
         return
-    preparation.requete = preparation.requete.model_copy(update={"messages": resultat.messages})
+    if resultat.info is None and preparation.requete.modele_precedent is not None:
+        return  # le préfixe stocké reste valable : rien n'a été replié, rien à remplacer
+    preparation.requete = preparation.requete.model_copy(
+        update={"messages": resultat.messages, "modele_precedent": None})
     if resultat.info is not None:
         preparation.compaction = resultat.info
         await file.put(EvenementCompaction(compaction=resultat.info))
@@ -672,6 +687,9 @@ async def _abandonner(attente: asyncio.Future[object], conversation_id: str) -> 
 
 def _appliquer(element: object, etat: _EtatFlux) -> str:
     """Range l'élément : du texte à émettre, ou des statistiques mesurées à retenir."""
+    if isinstance(element, ModeleTour):
+        etat.modele_tour = element.messages
+        return ""
     if isinstance(element, StatistiquesGeneration):
         etat.tokens_generes = element.tokens_generes
         etat.tokens_par_seconde = element.tokens_par_seconde
@@ -709,6 +727,9 @@ def _persister(preparation: PreparationGeneration, etat: _EtatFlux) -> Evenement
             interrompu=etat.interrompu,
             parent_id=preparation.parent_id,
         )
+        # Pas de préfixe après une compaction : l'historique compacté remplace l'ancien, comme avant.
+        if etat.modele_tour is not None and preparation.compaction is None:
+            prefixe_modele.enregistrer(preparation.conversation_id, preparation.message_id, etat.modele_tour)
     except EchoHubError as exc:
         logger.error("Réponse non persistée sur {} : {}", preparation.conversation_id, exc)
         return EvenementErreur(code=exc.code, message=exc.message, remediation=exc.remediation)

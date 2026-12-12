@@ -26,6 +26,7 @@ from backend.chat.port_inference import (
     ElementFlux,
     FragmentTexte,
     MessageInference,
+    ModeleTour,
     MoteurGeneration,
     OccupationContexte,
     RequeteGeneration,
@@ -83,7 +84,7 @@ def normaliser_element(element: object) -> ElementFlux | None:
     Volontairement tolérante en entrée, stricte en sortie : ce qui n'est pas reconnu est journalisé
     et écarté plutôt que transformé en texte approximatif.
     """
-    if isinstance(element, (FragmentTexte, StatistiquesGeneration, ActiviteGeneration)):
+    if isinstance(element, (FragmentTexte, StatistiquesGeneration, ActiviteGeneration, ModeleTour)):
         return element
     if isinstance(element, str):
         return FragmentTexte(texte=element)
@@ -121,6 +122,9 @@ def _normaliser_dictionnaire(element: dict[str, object]) -> ElementFlux | None:
     activite = element.get("activite")
     if isinstance(activite, dict):
         return ActiviteGeneration(activite=activite)
+    modele = element.get("modele_tour")
+    if isinstance(modele, list):
+        return ModeleTour(messages=modele)
     if any(cle in element for cle in _CLES_STATISTIQUES):
         tokens = element.get("tokens_generes")
         debit = element.get("tokens_par_seconde")

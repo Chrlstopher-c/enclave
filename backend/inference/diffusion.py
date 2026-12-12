@@ -43,6 +43,7 @@ async def diffuser_tour(messages: list[MessageChat], options: OptionsGeneration,
                         etat: EtatBoucle) -> AsyncIterator[dict[str, Any]]:
     """Un tour de la boucle d'outils. Pré-rempli, son écho de l'annonce est retiré avant l'écran."""
     recu: list[str] = []
+    etat.envoi = list(messages)
     flux = sans_balises_imitees(diffuser_complet(messages, options, etat.outils_declares, recu, etat))
     if etat.pre_rempli:
         flux = sans_echo(flux, etat.texte_pre_rempli)
@@ -96,6 +97,8 @@ async def _reprendre(
     for essai in range(CONTINUATIONS_MAX):
         if not raisons or raisons[-1] != "length":
             return
+        if etat is not None:
+            etat.modele_fiable = False
         suite = prompt_de_reprise(messages, recu)
         libres = await tokens_libres(suite)
         if libres is not None and libres < MARGE_CONTINUATION_TOKENS:

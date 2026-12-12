@@ -62,8 +62,8 @@ reprise, parts multiples · `api.py` routes.
 
 `depot.py` persistance · `branches.py` arbre de messages, édition non destructive · `generation.py`
 assemblage du contexte et du prompt système · `port_inference.py` contrat attendu du moteur, défini
-côté consommateur · `adaptation_inference.py` branchement du domaine voisin · `flux_sse.py` ·
-`routes.py`.
+côté consommateur · `adaptation_inference.py` branchement du domaine voisin · `prefixe_modele.py` messages
+exacts du tour précédent, repris comme préfixe (table `chat_modeles_tour`) · `flux_sse.py` · `routes.py`.
 
 ### `outils/` (22) — le harnais
 

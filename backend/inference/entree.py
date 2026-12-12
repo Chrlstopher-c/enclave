@@ -54,10 +54,15 @@ def modele_servi() -> str:
     return (statut().modele or "") if callable(statut) else ""
 
 
-def messages_depuis(messages: object, modele: str = "") -> list[MessageChat]:
+def messages_depuis(
+    messages: object, modele: str = "", precedent: list[dict[str, Any]] | None = None,
+) -> list[MessageChat]:
     """Messages de la conversation au format des moteurs. Les blocs d'outils passés sont dépliés, les plus récents
     entiers dans un budget (`memoire_travail`) ; les résultats du tour en cours sont ajoutés par la boucle.
-    La réflexion passée suit la même règle que la boucle (`reflexion_passee_du_modele`)."""
+    La réflexion passée suit la même règle que la boucle (`reflexion_passee_du_modele`).
+
+    `precedent` : messages EXACTS du tour précédent (`_modele_du_tour`), passés tels quels devant la suite pour
+    que le préfixe soit identique à celui que le moteur a en cache. Ils ne sont ni dépliés ni budgetés."""
     lus: list[tuple[Segment, object]] = []
     for message in messages or ():
         role = getattr(message, "role", None)
@@ -72,7 +77,8 @@ def messages_depuis(messages: object, modele: str = "") -> list[MessageChat]:
     budgetes = budgeter([segment for segment, _ in lus])
     rendus = [MessageChat(role=segment.role, content=contenu_moteur(segment.contenu, pieces))
               for segment, (_, pieces) in zip(budgetes, lus)]
-    return reflexion_passee_du_modele(rendus, modele)
+    deja = [MessageChat.model_validate(message) for message in precedent or ()]
+    return reflexion_passee_du_modele([*deja, *rendus], modele)
 
 
 def segments(role: str, contenu: object) -> list[Segment]:

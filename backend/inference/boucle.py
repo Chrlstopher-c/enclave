@@ -79,6 +79,9 @@ async def boucle_outils(
             async for etape in _tour_sans_appel(messages, contexte, etat):
                 yield etape
             if etat.termine:
+                modele = _modele_du_tour(etat)
+                if modele is not None:
+                    yield {"modele_tour": modele}
                 return
     async for morceau in _cloturer(messages, options, etat):
         yield morceau
@@ -123,6 +126,7 @@ def _clore_tour(etat: EtatBoucle, outils_actifs: bool) -> tuple[str, list[dict[s
 async def _compacter_fenetre_pleine(messages: list[MessageChat], etat: EtatBoucle) -> str | None:
     """Le tour a buté sur la fenêtre : on garde ce qu'il avait écrit, on compacte, la tâche continue."""
     etat.fenetre_pleine = False
+    etat.modele_fiable = False
     partiel = pour_le_modele(_sans_appels_outils(etat.texte_recu)).strip()
     if partiel:
         messages.append(MessageChat(role="assistant", content=partiel[-4_000:]))
@@ -144,6 +148,17 @@ def _couper_boucle_texte(messages: list[MessageChat], etat: EtatBoucle) -> bool:
     messages[:] = [*_sans_reflexion(messages), MessageChat(role="assistant", content=tronque),
                    voix.message(boucle_texte.consigne(bloc))]
     return True
+
+
+def _modele_du_tour(etat: EtatBoucle) -> list[dict[str, Any]] | None:
+    """Messages exacts du dernier appel, suivis de sa réponse : le préfixe que le moteur garde en cache.
+
+    Rendus seulement si rien n'a changé hors de cet appel (compaction, reprise, pré-remplissage).
+    """
+    if etat.envoi is None or not etat.modele_fiable or etat.pre_rempli:
+        return None
+    reponse = MessageChat(role="assistant", content=etat.texte_recu)
+    return [message.model_dump(mode="json", exclude_none=True) for message in [*etat.envoi, reponse]]
 
 
 def _sans_reflexion(messages: list[MessageChat]) -> list[MessageChat]:
@@ -184,6 +199,7 @@ async def _jouer_tour_outil(
         yield {"activite": instantane}
     note = tache.result()
     if note is not None:
+        etat.modele_fiable = False
         yield {"texte": note}
     if etat.compaction.occupation is not None and etat.compaction.fenetre:
         etat.activite.contexte = {"tokens": etat.compaction.occupation, "total": etat.compaction.fenetre}

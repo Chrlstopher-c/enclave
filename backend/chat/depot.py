@@ -131,6 +131,16 @@ CREATE TABLE IF NOT EXISTS chat_effacements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chat_effacements_conversation ON chat_effacements(conversation_id);
+
+-- Messages EXACTS d'un tour d'assistant (dernier appel au moteur et sa réponse), JSON opaque pour `chat`, relus
+-- tels quels comme préfixe du tour suivant (`prefixe_modele.py`). Ajout purement additif : pas de ligne = la
+-- reconstruction depuis le texte, comme avant. `racine_id` : premier message de la branche au moment du tour.
+CREATE TABLE IF NOT EXISTS chat_modeles_tour (
+    message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    racine_id  TEXT NOT NULL,
+    messages   TEXT NOT NULL,
+    cree_le    TEXT NOT NULL
+);
 """
 
 # Retrait de l'ancien défaut inventé de `max_tokens`. Il valait 1024 et était figé À LA CRÉATION de

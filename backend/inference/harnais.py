@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.inference.activite import Ecriture, SuiviActivite
 from backend.inference.anti_boucle import Repetition
 from backend.inference.compaction_boucle import EtatCompaction
-from backend.inference.engines_adapters.contrat import OptionsGeneration
+from backend.inference.engines_adapters.contrat import MessageChat, OptionsGeneration
 
 # Rendu par `relances.consigne_de_relance` : la relance d'annonce passe par le pré-remplissage de l'appel.
 PRE_REMPLISSAGE = "\x00pre-remplissage"
@@ -88,6 +88,10 @@ class EtatBoucle:
     compaction: EtatCompaction = field(default_factory=EtatCompaction)
     # Le tour a buté sur la fenêtre : la boucle compacte de force et reprend.
     fenetre_pleine: bool = False
+    # Messages EXACTS envoyés au moteur pour le dernier appel (`diffusion.diffuser_tour`), et fiabilité de ce
+    # relevé : faux dès qu'un tour a changé ce que le moteur a lu hors de son appel (compaction, reprise).
+    envoi: list[MessageChat] | None = None
+    modele_fiable: bool = True
 
 
 def budget_epuise(etat: EtatBoucle) -> bool:
