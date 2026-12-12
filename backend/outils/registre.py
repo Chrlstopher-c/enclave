@@ -204,12 +204,29 @@ async def _executer_outil(outil: Outil, arguments: dict[str, Any], contexte: Con
         return False, f"Failed: the tool crashed ({exc})."
 
 
+def _hors_selection(nom: str, contexte: ContexteExecution) -> bool:
+    """Session confinée : un outil absent de la sélection de la conversation ne s'exécute pas, différé ou non.
+
+    Sélection vide ou absente (`None`) = aucun outil : une session confinée n'a que ce que la garde de Noctis pose.
+    """
+    if not contexte.confinee:
+        return False
+    from backend.chat import depot  # import local : `depot` dépend de `chat.modeles`, chargé par ce paquet
+
+    actifs = depot.lire_reglages(contexte.conversation_id).outils_actifs or []
+    return nom not in actifs and PUBLIC.get(nom, nom) not in actifs
+
+
 async def executer(nom: str, arguments_bruts: object, contexte: ContexteExecution) -> ResultatOutil:
     """Exécute l'outil demandé. Ne lève jamais : un échec est un résultat rendu au modèle.
 
     `contexte` porte l'identité de la conversation appelante : le registre la REÇOIT en paramètre.
     """
     arguments = _arguments(arguments_bruts)
+    if _hors_selection(nom, contexte):
+        logger.warning("Outil {} hors de la sélection d'une session confinée : refusé", nom)
+        return ResultatOutil(nom=nom, succes=False, arguments=arguments,
+                             texte=f"Tool {nom} is not available in this session; use the listed tools.")
     outil = _OUTILS.get(nom)
     if outil is None:
         connus = ", ".join(PUBLIC.get(n, n) for n in sorted(_OUTILS)) or "none"
