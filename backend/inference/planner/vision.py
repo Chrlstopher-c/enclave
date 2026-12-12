@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 MIO = 1024 * 1024
-TAMPON_ENCODAGE_IMAGE_OCTETS = 4769 * MIO
+TAMPON_ENCODAGE_IMAGE_OCTETS = 512 * MIO  # pic mesuré 12/12 : +266 Mio pour une capture 1920x1080 (2076 jetons)
 
 
 def octets_reserves_vision(octets_projecteur: int) -> int:
