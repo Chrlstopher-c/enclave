@@ -110,8 +110,7 @@ def disponibles() -> list[Outil]:
 def outils_differes() -> frozenset[str]:
     """Noms internes des outils différés : absents de la liste déclarée, révélés par `chercher_outil`.
 
-    Ce sont la délégation (`confier_a_haiku`, `deleguer_code`), les deux outils MCP (`mcp_outils`,
-    `mcp_appeler`) et `creer_artefact`. Un outil différé reste exécutable même non révélé.
+    Ce sont la délégation (`confier_a_haiku`, `deleguer_code`). Un outil différé reste exécutable même non révélé.
     """
     return differes.DIFFERES
 

@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-# Délégation (`delegate_*`), serveurs MCP non essentiels.
-DIFFERES: frozenset[str] = frozenset({"confier_a_haiku", "deleguer_code", "mcp_outils", "mcp_appeler"})
+# Délégation (`delegate_*`) seulement : les outils MCP sont chargés d'office (un modèle qui les découvre
+# par `tool_search` hésite ensuite à les appeler en boucle).
+DIFFERES: frozenset[str] = frozenset({"confier_a_haiku", "deleguer_code"})
 
 _DEVOILES: dict[str, set[str]] = {}
 
