@@ -58,7 +58,7 @@ CHEMIN_BINAIRE = Path(os.environ.get("ECHOHUB_LLAMA_SERVER", "/opt/llama-server/
 
 DELAI_SONDE_HTTP_S = 3.0
 INTERVALLE_SONDE_S = 2.0
-TENTATIVES_SONDE_MAX = 150  # 5 min : un 35B avec experts en RAM met plusieurs minutes à charger
+TENTATIVES_SONDE_MAX = 600  # 20 min : Qwen 4 35B (35 Go) lu à froid depuis le disque met ~6 min (12/12/2026)
 DELAI_ARRET_DOUX_S = 10.0
 
 
@@ -150,8 +150,13 @@ def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
         *ARGUMENTS_REFLEXION,
         *ARGUMENTS_POINTS_DE_REPRISE,
     ]
+    # La table d'embeddings n-gram par couche de Qwen 4 (~11 Go) n'est lue qu'à l'indexation d'un
+    # token : sa place est en RAM, sinon elle prend toute la VRAM (OOM mesuré le 12/12/2026).
+    # Le motif ne touche aucun tenseur des autres modèles.
+    deports = ["per_layer_token_embd\\.weight=CPU"]
     if plan.experts_deportes:
-        commande += ["--override-tensor", _motif_experts(plan.experts_deportes)]
+        deports.insert(0, _motif_experts(plan.experts_deportes))
+    commande += ["--override-tensor", ",".join(deports)]
     if plan.type_kv_cache:
         commande += ["--cache-type-k", plan.type_kv_cache, "--cache-type-v", plan.type_kv_cache]
     if plan.flash_attention is not None:
