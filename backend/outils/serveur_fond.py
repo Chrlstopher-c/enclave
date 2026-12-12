@@ -31,7 +31,9 @@ DESCRIPTION = DescriptionOutil(
         "`bun run dev --host 0.0.0.0 --port 5173` or `uvicorn app:app --port 8000`: running those with "
         "`executer_commande` would block until timeout. After `start`, check the log with `logs` "
         "(retry once if empty), then test it with `executer_commande` and `curl -s localhost:<port>`. "
-        "Stop it with `stop` when done."
+        "Stop it with `stop` when done. To make an app reachable from the user's other devices, listen on "
+        "0.0.0.0 on one of the LAN ports listed in the environment, then give the user the LAN link from that "
+        "list; start returns at once, do not poll in a loop."
     ),
     parametres={
         "type": "object",
