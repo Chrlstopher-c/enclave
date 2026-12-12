@@ -274,8 +274,9 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
         `_Accumulateur` pour le défaut que cela corrige.
         """
         charge = self._charge_utile(messages, options, outils)
-        budget = None if options.sans_reflexion else options.budget_reflexion
-        charge.update(sobriete_reflexion.champs_llama_server(budget, await self._biais(options)))
+        if self._etat is None or not sobriete_reflexion.reflexion_libre(self._etat.modele):
+            budget = None if options.sans_reflexion else options.budget_reflexion
+            charge.update(sobriete_reflexion.champs_llama_server(budget, await self._biais(options)))
         plafond = options.max_tokens or (self._etat.contexte if self._etat else 0)
         _journaliser_requete(charge)
         appels = _Accumulateur()

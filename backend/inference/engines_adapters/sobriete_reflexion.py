@@ -22,6 +22,14 @@ from loguru import logger
 MOTS_HESITATION = ("Wait", " Wait", "Hmm", " Hmm", "Actually", " Actually", "Alternatively", " Alternatively")
 BIAIS_HESITATION = -100.0
 MESSAGE_FIN_REFLEXION = "\n\nEnough thinking for this step: act now.\n"
+# Familles qui gèrent bien leur réflexion longue : ni budget ni NoWait, les brider dégrade leurs réponses (Chris, 12/12).
+FAMILLES_REFLEXION_LIBRE = ("qwen4",)
+
+
+def reflexion_libre(modele: str) -> bool:
+    """Vrai si le modèle servi est exempté de la sobriété de réflexion."""
+    nom = modele.lower().replace("-", "").replace("_", "").replace(" ", "")
+    return any(famille in nom for famille in FAMILLES_REFLEXION_LIBRE)
 
 
 async def biais_hesitation(tokeniser: Callable[[str], Awaitable[list[int]]]) -> dict[str, float]:

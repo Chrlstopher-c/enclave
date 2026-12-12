@@ -306,8 +306,9 @@ class AdaptateurVllm(AdaptateurMoteur):
     ) -> AsyncIterator[MorceauGeneration]:
         """Relaie le flux SSE de vLLM, borné par le contexte servi : un flux sans fin est un bug."""
         charge_utile = self._charge_utile(messages, options, outils)
-        budget = None if options.sans_reflexion else options.budget_reflexion
-        charge_utile.update(sobriete_reflexion.champs_vllm(budget, await self._biais(options)))
+        if self._etat is None or not sobriete_reflexion.reflexion_libre(self._etat.modele):
+            budget = None if options.sans_reflexion else options.budget_reflexion
+            charge_utile.update(sobriete_reflexion.champs_vllm(budget, await self._biais(options)))
         plafond = options.max_tokens or (self._etat.contexte if self._etat else 0)
         # Avec `--tool-call-parser`, vLLM rend les appels dans `delta.tool_calls` et les RETIRE du texte.
         # La boucle d'outils les lit dans le texte : ils sont recomposés en `<tool_call>{…}</tool_call>`,

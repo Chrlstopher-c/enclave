@@ -48,3 +48,9 @@ def test_les_champs_de_chaque_moteur() -> None:
 def test_vllm_est_lance_avec_la_config_de_raisonnement() -> None:
     assert '"reasoning_parser": "qwen3"' in processus_vllm.CONFIG_REFLEXION_VLLM
     assert "</think>" in processus_vllm.CONFIG_REFLEXION_VLLM
+
+
+def test_qwen4_exempte_de_sobriete() -> None:
+    assert sobriete_reflexion.reflexion_libre("Qwen4-35B-A3B-Uncensored-Heretic-v3")
+    assert sobriete_reflexion.reflexion_libre("qwen-4 35b")
+    assert not sobriete_reflexion.reflexion_libre("Qwen3.6-35B-A3B")
