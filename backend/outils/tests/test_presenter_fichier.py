@@ -86,3 +86,46 @@ def test_presenter_refuse_un_fichier_dune_autre_conversation(
     assert "Failed" in texte
     assert "rapport.html" not in texte
     assert "text/html" not in texte
+
+
+def _projet(conversation: ResumeConversation, tmp_path: Path) -> ContexteExecution:
+    dossier = tmp_path / "parite"
+    dossier.mkdir()
+    (dossier / "artefact-bonjour.html").write_text("<h1>Bonjour</h1>", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("hors projet", encoding="utf-8")
+    (dossier / "lien.txt").symlink_to(tmp_path / "secret.txt")
+    return ContexteExecution(conversation_id=conversation.id, racine_bac=dossier, projet="parite")
+
+
+def test_fichier_du_projet_relatif_est_depose_et_presente(conversation: ResumeConversation, tmp_path: Path) -> None:
+    contexte = _projet(conversation, tmp_path)
+
+    donnees = json.loads(asyncio.run(presenter_fichier.executer({"fichier_id": "artefact-bonjour.html"}, contexte)))
+
+    assert donnees["nom_affiche"] == "artefact-bonjour.html"
+    assert donnees["type_mime"] == "text/html"
+    assert donnees["origine"] == "modele"
+
+
+def test_fichier_du_projet_chemin_atelier_est_ramene_au_dossier(conversation: ResumeConversation, tmp_path: Path) -> None:
+    contexte = _projet(conversation, tmp_path)
+
+    donnees = json.loads(
+        asyncio.run(presenter_fichier.executer({"fichier_id": "/projets/parite/artefact-bonjour.html"}, contexte))
+    )
+
+    assert donnees["nom_affiche"] == "artefact-bonjour.html"
+
+
+def test_fichier_du_projet_sortant_par_dotdot_est_refuse(conversation: ResumeConversation, tmp_path: Path) -> None:
+    contexte = _projet(conversation, tmp_path)
+
+    assert "Failed" in _refus({"fichier_id": "../secret.txt"}, contexte)
+    assert "Failed" in _refus({"fichier_id": "/projets/parite/../secret.txt"}, contexte)
+
+
+def test_fichier_du_projet_autre_projet_ou_lien_sortant_est_refuse(conversation: ResumeConversation, tmp_path: Path) -> None:
+    contexte = _projet(conversation, tmp_path)
+
+    assert "Failed" in _refus({"fichier_id": "/projets/autre/artefact-bonjour.html"}, contexte)
+    assert "Failed" in _refus({"fichier_id": "lien.txt"}, contexte)

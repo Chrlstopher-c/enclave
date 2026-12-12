@@ -16,7 +16,7 @@ from backend.outils import differes, recherche_web, registre
 from backend.outils.contrat import ContexteExecution
 from backend.outils.noms_publics import nom_interne
 
-DIFFERES_ATTENDUS = {"confier_a_haiku", "deleguer_code", "mcp_outils", "mcp_appeler", "creer_artefact"}
+DIFFERES_ATTENDUS = {"confier_a_haiku", "deleguer_code", "mcp_outils", "mcp_appeler"}
 
 
 @pytest.fixture

@@ -14,11 +14,13 @@ la seule chose qu'« un outil de présentation » doit faire (plan d'exécution,
 from __future__ import annotations
 
 import json
+import mimetypes
 from typing import Any
 
 from loguru import logger
 
-from backend.fichiers import FichierIntrouvable, resoudre_reference
+from backend.core import EchoHubError
+from backend.fichiers import FichierConversation, FichierIntrouvable, deposer_fichier, politique, resoudre_reference
 from backend.outils.contrat import ContexteExecution, DescriptionOutil, EchecOutil, Outil
 
 NOM = "presenter_fichier"
@@ -78,7 +80,7 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
             "Re-send the call once, with the value inline."
         )
     try:
-        fichier = resoudre_reference(contexte.conversation_id, reference)
+        fichier = _resoudre(contexte, reference)
     except FichierIntrouvable as exc:
         logger.warning("presenter_fichier : « {} » introuvable dans {}", reference, contexte.conversation_id)
         raise EchecOutil(
@@ -98,6 +100,57 @@ async def executer(arguments: dict[str, Any], contexte: ContexteExecution) -> st
             "origine": fichier.origine,
         }
     )
+
+
+def _resoudre(contexte: ContexteExecution, reference: str) -> FichierConversation:
+    """Fichier du magasin de la conversation, sinon fichier du projet ouvert (déposé dans le magasin)."""
+    try:
+        return resoudre_reference(contexte.conversation_id, reference)
+    except FichierIntrouvable:
+        fichier = _fichier_du_projet(contexte, reference)
+        if fichier is None:
+            raise
+        return fichier
+
+
+def _chemin_dans_projet(reference: str, projet: str) -> str | None:
+    """Chemin relatif au dossier du projet, ou None : un chemin absolu doit être sous `/projets/<projet>/`."""
+    prefixe = f"/projets/{projet}/"
+    if reference.startswith("/"):
+        if not reference.startswith(prefixe):
+            return None
+        reference = reference[len(prefixe):]
+    if reference == "" or ".." in reference.split("/"):
+        return None
+    return reference
+
+
+def _fichier_du_projet(contexte: ContexteExecution, reference: str) -> FichierConversation | None:
+    """Dépose dans le magasin un fichier du projet ouvert, confiné à son dossier ; None s'il n'est pas présentable."""
+    if contexte.projet is None:
+        return None
+    relatif = _chemin_dans_projet(reference, contexte.projet)
+    if relatif is None:
+        logger.warning("presenter_fichier : « {} » hors du projet {} refusé", reference, contexte.projet)
+        return None
+    racine = contexte.racine_bac.resolve()
+    cible = (racine / relatif).resolve()
+    if not cible.is_file() or not cible.is_relative_to(racine):
+        return None
+    if cible.stat().st_size > politique.TAILLE_MAX_FICHIER_OCTETS:
+        return None
+    type_mime, _ = mimetypes.guess_type(relatif)
+    try:
+        return deposer_fichier(
+            contexte.conversation_id,
+            nom_fourni=relatif,
+            type_mime_declare=type_mime,
+            octets=cible.read_bytes(),
+            origine="modele",
+        )
+    except (EchoHubError, OSError) as exc:
+        logger.warning("presenter_fichier : « {} » non déposé : {}", relatif, exc)
+        return None
 
 
 OUTIL = Outil(description=DESCRIPTION, executer=executer)
