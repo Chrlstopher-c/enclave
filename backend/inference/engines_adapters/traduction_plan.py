@@ -45,6 +45,7 @@ def vers_plan_moteur(plan: PlanDeChargement, chemin_modele: str) -> PlanChargeme
         identifiant_modele=plan.identifiant_modele,
         couches_gpu=plan.couches_gpu.valeur,
         experts_deportes=list(plan.experts_deportes.valeur) if plan.experts_deportes else [],
+        moe_cache_mib=plan.moe_cache_mib,
         contexte=plan.contexte.valeur,
         batch=plan.batch.valeur,
         type_kv_cache=plan.type_cache_kv.valeur.value,

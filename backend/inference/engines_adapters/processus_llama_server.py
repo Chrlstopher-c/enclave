@@ -55,6 +55,8 @@ VARIABLE_PORT = "ECHOHUB_PORT_LLAMA_SERVER"
 # binaire de `ghcr.io/ggml-org/llama.cpp` ne peut PAS être copié tel quel — il est lié à la glibc
 # d'Ubuntu 24.04 alors que cette image est sur 22.04 (mesuré : « GLIBC_2.38 not found »).
 CHEMIN_BINAIRE = Path(os.environ.get("ECHOHUB_LLAMA_SERVER", "/opt/llama-server/llama-server"))
+# llama.cpp avec cache d'experts (`--moe-cache-mib`), employé seulement quand un plan pose `moe_cache_mib`.
+CHEMIN_BINAIRE_HOTEXPERTS = Path("/data/models/.echohub/bin/llama-server-hotexperts")
 
 DELAI_SONDE_HTTP_S = 3.0
 INTERVALLE_SONDE_S = 2.0
@@ -121,15 +123,24 @@ def _motif_experts(blocs: list[int]) -> str:
     return rf"blk\.({indices})\.ffn_(gate|up|down)_exps\.weight=CPU"
 
 
+def _arguments_cache_experts(plan: PlanChargement) -> list[str]:
+    """Cache d'experts en VRAM et experts gardés en RAM hôte. Vide sans `moe_cache_mib`."""
+    if plan.moe_cache_mib is None:
+        return []
+    return ["-cmoe", "--moe-cache-mib", str(plan.moe_cache_mib), "-lm", "none"]
+
+
 def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
     """Traduit le plan en ligne de commande. Aucune valeur n'est choisie ici.
 
     `--no-webui` : le serveur sert sa propre interface, inutile et exposée pour rien derrière notre
     nginx. `--jinja` : le gabarit du GGUF porte la syntaxe d'appel d'outil que le modèle a apprise ;
     sans lui, llama-server rend un format générique que le modèle n'a jamais vu.
+    Avec `moe_cache_mib`, le binaire hotexperts remplace le standard et aucun motif d'experts n'est déporté.
     """
+    cache_experts = plan.moe_cache_mib is not None
     commande = [
-        str(binaire),
+        str(CHEMIN_BINAIRE_HOTEXPERTS if cache_experts else binaire),
         "--model", plan.chemin_modele,
         "--alias", plan.nom_affiche,
         "--host", "127.0.0.1",
@@ -154,9 +165,10 @@ def construire_commande(plan: PlanChargement, binaire: Path) -> list[str]:
     # token : sa place est en RAM, sinon elle prend toute la VRAM (OOM mesuré le 12/12/2026).
     # Le motif ne touche aucun tenseur des autres modèles.
     deports = ["per_layer_token_embd\\.weight=CPU"]
-    if plan.experts_deportes:
+    if plan.experts_deportes and not cache_experts:
         deports.insert(0, _motif_experts(plan.experts_deportes))
     commande += ["--override-tensor", ",".join(deports)]
+    commande += _arguments_cache_experts(plan)
     if plan.type_kv_cache:
         commande += ["--cache-type-k", plan.type_kv_cache, "--cache-type-v", plan.type_kv_cache]
     if plan.flash_attention is not None:
@@ -253,6 +265,7 @@ def arreter(processus: subprocess.Popen[bytes] | None, delai_s: float = DELAI_AR
 
 __all__ = [
     "CHEMIN_BINAIRE",
+    "CHEMIN_BINAIRE_HOTEXPERTS",
     "arreter",
     "attendre_sante",
     "binaire_disponible",

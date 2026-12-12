@@ -134,6 +134,10 @@ class PlanDeChargement(BaseModel):
     # écartée) ; tuple vide = MoE dont tous les groupes d'experts tiennent en VRAM.
     experts_deportes: ValeurJustifiee[tuple[int, ...]] | None = None
 
+    # Réglage par modèle, posé hors planificateur (plan éprouvé d'un modèle MoE) : cache d'experts en
+    # VRAM, en Mio. `None` = sans objet. Transmis tel quel jusqu'à la commande llama-server.
+    moe_cache_mib: int | None = Field(default=None, gt=0)
+
     contexte: ValeurJustifiee[int]
     batch: ValeurJustifiee[int]
     type_cache_kv: ValeurJustifiee[TypeCacheKV]

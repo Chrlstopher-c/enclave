@@ -86,6 +86,10 @@ class PlanChargement(BaseModel):
     # placement — c'est ici que se lit la part du modèle qui n'est pas en VRAM.
     experts_deportes: list[int] = Field(default_factory=list)
 
+    # Réglage propre à un modèle MoE (llama.cpp hotexperts) : taille en Mio du cache d'experts gardé
+    # en VRAM. Renseigné = binaire hotexperts, experts en RAM, aucun motif d'experts déportés.
+    moe_cache_mib: int | None = Field(default=None, gt=0, description="Cache d'experts en VRAM, en Mio.")
+
     contexte: int = Field(gt=0, description="Fenêtre de contexte en tokens.")
     batch: int = Field(gt=0, description="Taille de lot de prompt processing.")
     type_kv_cache: str | None = Field(default=None, description="f16, q8_0, q4_0… None = défaut moteur.")
