@@ -96,3 +96,12 @@ def test_plan_eprouve_execute_avec_un_cache_moins_grand_mais_stocke_intact(tmp_p
 
     assert execute.moe_cache_mib == 6800 - 4770
     assert plan.moe_cache_mib == 6800
+
+
+def test_plafond_image_impose_au_lancement() -> None:
+    """Le plafond par image accompagne le projecteur : c'est lui qui rend les images comptables."""
+    from backend.inference.engines_adapters.processus_llama_server import IMAGE_MAX_TOKENS, _arguments_projecteur
+
+    arguments = _arguments_projecteur(Path("/m/mmproj.gguf"))
+    assert arguments[arguments.index("--image-max-tokens") + 1] == str(IMAGE_MAX_TOKENS)
+    assert _arguments_projecteur(None) == []

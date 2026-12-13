@@ -12,8 +12,8 @@ tronque pas. TTFT 5,94 s à chaque message, contre 0,15 s ici dès le second. D�
 journal de llama.cpp dans `processus_llama_server`.
 
 CE QU'IL NE SAIT PAS FAIRE : compter les tokens d'une image. Le découpage MULTIMODAL vit dans le processus
-serveur et n'est pas exposé — `compter_multimodal` hérite donc du refus nommé du contrat de base, comme
-vLLM. Les images, elles, passent : projecteur donné par `--mmproj` au lancement, parties `image_url` à
+serveur et n'est pas exposé — `compter_multimodal` rend donc le plafond `--image-max-tokens` imposé au lancement,
+borne haute exacte. Les images, elles, passent : projecteur donné par `--mmproj` au lancement, parties `image_url` à
 l'envoi (`images_moteur`), et le repli texte quand il n'y en a pas. Le
 décompte de TEXTE, lui, est exposé : `compter_tokens` interroge `/tokenize`, ce qui rend la fenêtre
 de contexte mesurable ici aussi — condition sans laquelle l'auto-compaction ne se déclencherait
@@ -49,12 +49,14 @@ from backend.inference.engines_adapters.base import (
 )
 from backend.inference.engines_adapters.contrat import (
     CauseEchec,
+    ComptageImages,
     ComptageTokens,
     EtatMoteur,
     MessageChat,
     MorceauGeneration,
     MoteurSupporte,
     OptionsGeneration,
+    PartieImageChemin,
     PlanChargement,
     Sante,
 )
@@ -229,6 +231,17 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
             logger.warning("Décompte de tokens llama-server impossible ({}) : mesure absente.", exc)
             return ComptageTokens(possible=False, raison=f"llama-server /tokenize a échoué : {exc}")
         return ComptageTokens(possible=True, tokens_par_texte=comptes, contexte_moteur=self._etat.contexte)
+
+    async def compter_multimodal(self, images: Sequence[PartieImageChemin]) -> ComptageImages:
+        """Coût des images : le plafond `--image-max-tokens` imposé au lancement, borne haute exacte.
+
+        Le découpage réel n'est pas exposé par llama-server ; le plafond, lui, est garanti par le serveur.
+        Compter la borne fait compacter un peu tôt, jamais trop tard. Sans projecteur, l'image devient une
+        ligne de texte : on garde la même borne, large.
+        """
+        if self._etat is None:
+            return ComptageImages(possible=False, raison="Aucun modèle servi par llama-server.")
+        return ComptageImages(possible=True, tokens_par_image=[serveur.IMAGE_MAX_TOKENS] * len(images))
 
     async def _tokeniser(self, client: httpx.AsyncClient, texte: str) -> int:
         """Nombre de tokens d'un texte selon `/tokenize`. Un texte vide vaut zéro, sans appel."""

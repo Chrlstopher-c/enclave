@@ -130,11 +130,17 @@ def _arguments_cache_experts(plan: PlanChargement) -> list[str]:
     return ["-cmoe", "--moe-cache-mib", str(plan.moe_cache_mib), "-lm", "none"]
 
 
+# Plafond de tokens par image, imposé au serveur : il borne EXACTEMENT ce qu'une image occupe, ce qui
+# rend la fenêtre mesurable (le découpage multimodal de llama-server n'est pas exposé). Sans lui, une
+# seule image dans la conversation coupait toute mesure, donc toute compaction (débordement, 13/12).
+IMAGE_MAX_TOKENS = 2048
+
+
 def _arguments_projecteur(projecteur: Path | None) -> list[str]:
     """Projecteur de vision sur le GPU, à côté des poids. Vide sans projecteur."""
     if projecteur is None:
         return []
-    return ["--mmproj", str(projecteur), "--mmproj-offload"]
+    return ["--mmproj", str(projecteur), "--mmproj-offload", "--image-max-tokens", str(IMAGE_MAX_TOKENS)]
 
 
 def construire_commande(plan: PlanChargement, binaire: Path, projecteur: Path | None = None) -> list[str]:
