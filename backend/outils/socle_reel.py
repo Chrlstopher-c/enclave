@@ -10,7 +10,7 @@ Le socle de l'atelier (`socle.construire`) reste intact ; rien de ce fichier n'y
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -112,20 +112,28 @@ def _git(dossier: Path) -> str:
     return f"{lignes[0].removeprefix('## ')}, {len(lignes) - 1} changed file(s)"
 
 
-def bloc_environnement(dossier: str, aujourdhui: date | None = None) -> str:
-    """Frontière puis ce qui change d'un tour à l'autre : dossier réel, git, date. Jamais le mode."""
-    chemin = Path(dossier) if dossier else None
-    git = _git(chemin) if chemin is not None and chemin.is_dir() else "unknown"
+def bloc_environnement(dossier: str, aujourdhui: date | None = None,
+                       environnement: Mapping[str, str] | None = None) -> str:
+    """Frontière puis ce qui change d'un tour à l'autre : dossier réel, git, date. Jamais le mode.
+
+    `environnement` (dossier hôte et état git déclarés par Noctis) remplace le dossier et l'état git lus ici.
+    """
+    if environnement is not None:
+        dossier, git = environnement["dossier"], environnement["git"]
+    else:
+        chemin = Path(dossier) if dossier else None
+        git = _git(chemin) if chemin is not None and chemin.is_dir() else "unknown"
     return (f"{FRONTIERE}\nWorking directory: {dossier or _SANS_PROJET} (the shell starts there; relative paths)\n"
             f"Git: {git}\nToday: {(aujourdhui or date.today()).isoformat()}")
 
 
 def construire_reel(noms: Sequence[str], modele: str = "", maison: str = "", dossier: str = "",
-                    prompt_conversation: str = "", aujourdhui: date | None = None) -> str:
+                    prompt_conversation: str = "", aujourdhui: date | None = None,
+                    environnement: Mapping[str, str] | None = None) -> str:
     """Prompt système d'une conversation réelle : blocs stables, instructions de la conversation, frontière, environnement.
 
     `noms` = noms des outils réellement déclarés (délégués, internes gardés, externes) : un conseil d'usage
-    n'est écrit que pour un outil présent.
+    n'est écrit que pour un outil présent. `environnement` : dossier hôte et git déclarés (voir `bloc_environnement`).
     """
     personnel = prompt_conversation.strip()
     blocs = [_tete(modele), _SYSTEME, _PRUDENCE, _TRAVAIL, _outils(noms)]
@@ -133,7 +141,7 @@ def construire_reel(noms: Sequence[str], modele: str = "", maison: str = "", dos
         blocs.append(f"## Home\n{maison.strip()}")
     if personnel:
         blocs.append(f"## Conversation instructions\n{personnel}")
-    blocs.append(bloc_environnement(dossier, aujourdhui))
+    blocs.append(bloc_environnement(dossier, aujourdhui, environnement))
     return "\n\n".join(blocs)
 
 

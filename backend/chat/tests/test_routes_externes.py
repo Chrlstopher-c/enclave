@@ -72,3 +72,27 @@ def test_patch_persiste_les_outils_externes_et_les_relit_apres_rechargement(conv
     assert statut == 200
     assert relu == {"delegues": ["lire_fichier"], "definitions": [DEFINITION]}
     assert depot.lire_outils_externes(conversation.id) == {"delegues": ["lire_fichier"], "definitions": [DEFINITION]}
+
+
+def test_patch_persiste_l_environnement_declare(conversation: ResumeConversation) -> None:
+    chemin = f"/chat/conversations/{conversation.id}/outils_externes"
+    environnement = {"dossier": "/home/chris/projet", "git": "main, clean"}
+
+    async def scenario() -> int:
+        async with _client() as client:
+            return (await client.patch(chemin, json={"version": 1, "environnement": environnement})).status_code
+
+    assert asyncio.run(scenario()) == 200
+    assert depot.lire_outils_externes(conversation.id)["environnement"] == environnement
+
+
+def test_patch_refuse_un_environnement_sans_etat_git(conversation: ResumeConversation) -> None:
+    chemin = f"/chat/conversations/{conversation.id}/outils_externes"
+
+    corps = {"version": 1, "environnement": {"dossier": "/x", "git": ""}}
+
+    async def scenario() -> int:
+        async with _client() as client:
+            return (await client.patch(chemin, json=corps)).status_code
+
+    assert asyncio.run(scenario()) == 422

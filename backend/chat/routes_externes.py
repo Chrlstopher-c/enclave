@@ -26,12 +26,22 @@ class DefinitionExterne(BaseModel):
     parametres: dict[str, Any]
 
 
+class EnvironnementExterne(BaseModel):
+    """Dossier réel de la session sur la machine de Chris, et son état git tel que Noctis le lit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dossier: str = Field(min_length=1)
+    git: str = Field(min_length=1)
+
+
 class OutilsExternes(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal[1]
     delegues: list[str] = Field(default_factory=list)
     definitions: list[DefinitionExterne] = Field(default_factory=list)
+    environnement: EnvironnementExterne | None = None
 
 
 class ResultatAppel(BaseModel):
@@ -57,7 +67,8 @@ async def definir_outils_externes(conversation_id: str, corps: OutilsExternes) -
     if inconnus:
         raise HTTPException(status_code=422, detail=f"Outils délégués inconnus : {', '.join(inconnus)}.")
     definitions = [d.model_dump() for d in corps.definitions]
-    depot.ecrire_outils_externes(conversation_id, corps.delegues, definitions)
+    environnement = corps.environnement.model_dump() if corps.environnement is not None else None
+    depot.ecrire_outils_externes(conversation_id, corps.delegues, definitions, environnement)
     externes.definir(conversation_id, corps.delegues, definitions)
     return _vue(conversation_id)
 

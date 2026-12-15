@@ -463,10 +463,14 @@ def lire_outils_externes(conversation_id: str) -> dict[str, Any]:
         ) from exc
 
 
-def ecrire_outils_externes(conversation_id: str, delegues: list[str], definitions: list[dict[str, Any]]) -> None:
-    """Remplace en bloc les outils délégués et définitions externes de la conversation."""
+def ecrire_outils_externes(conversation_id: str, delegues: list[str], definitions: list[dict[str, Any]],
+                           environnement: dict[str, str] | None = None) -> None:
+    """Remplace en bloc les outils délégués, définitions externes et environnement réel (dossier hôte, git)."""
     exiger_conversation(conversation_id)
-    document = json.dumps({"delegues": delegues, "definitions": definitions}, ensure_ascii=False)
+    document_brut: dict[str, Any] = {"delegues": delegues, "definitions": definitions}
+    if environnement is not None:
+        document_brut["environnement"] = environnement
+    document = json.dumps(document_brut, ensure_ascii=False)
     execute(
         "INSERT INTO chat_outils_externes (conversation_id, document, maj_le) VALUES (?, ?, ?)"
         " ON CONFLICT(conversation_id) DO UPDATE SET document = excluded.document, maj_le = excluded.maj_le",

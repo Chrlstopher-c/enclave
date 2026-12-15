@@ -132,3 +132,20 @@ def test_les_skills_du_mode_reel_suivent_l_usage_recent_et_le_budget(tmp_path: P
     assert lignes[0].startswith("- skill-49") and lignes[1].startswith("- skill-48")
     assert all(len(ligne.split(" — ")[1].split(" (")[0]) <= 120 for ligne in lignes)
     assert f"{50 - len(lignes)} more" in liste
+
+
+def test_environnement_declare_donne_le_dossier_hote_et_le_git_sans_chemin_de_conteneur(depot_git: Path) -> None:
+    environnement = {"dossier": str(depot_git), "git": "mabranche, 1 changed file(s)"}
+    prompt = construire_reel(_NOMS, "qwen-test", dossier="/data/projets/conteneur", environnement=environnement,
+                             aujourdhui=date(2026, 12, 15))
+    dynamique = prompt.split(FRONTIERE)[1]
+    assert f"Working directory: {depot_git} " in dynamique
+    assert "Git: mabranche, 1 changed file(s)" in dynamique
+    assert "/data/" not in prompt
+
+
+def test_environnement_declare_hors_depot_git_est_affiche_tel_quel() -> None:
+    environnement = {"dossier": "/home/chris/essai", "git": "not a git repository"}
+    prompt = construire_reel(_NOMS, "qwen-test", environnement=environnement, aujourdhui=date(2026, 12, 15))
+    assert "Working directory: /home/chris/essai " in prompt
+    assert "Git: not a git repository\nToday: 2026-12-15" in prompt
