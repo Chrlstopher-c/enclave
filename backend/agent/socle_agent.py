@@ -33,6 +33,8 @@ _CONSIGNES_DE_TRAVAIL = """WORKING RULES:
   network or installing anything.
 - The current project is the folder of this conversation. Memories about other projects are not the current
   context: do not name them as the current project.
+- `/tmp` is in RAM: never create a venv, `node_modules`, a model or any big file there (it froze the machine on
+  2026-12-15). Put them in the project folder (`.venv`, `node_modules`) and keep `/tmp` for small scratch files.
 - Always end with a written answer after your actions: what you found or did, in the user's language."""
 
 

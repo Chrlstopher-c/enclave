@@ -99,4 +99,5 @@ def test_bloc_socle_porte_les_consignes_de_travail():
 
     bloc = bloc_socle(fichiers=True)
     assert "WORKING RULES" in bloc and "jq" in bloc and "ONE question" in bloc
+    assert "`/tmp` is in RAM" in bloc and ".venv" in bloc
     assert "WORKING RULES" not in bloc_socle(fichiers=False)
