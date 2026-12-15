@@ -24,6 +24,7 @@ TITRES: dict[str, str] = {
     "Acting with care": "Prudence",
     "How you work": "Façon de travailler",
     "Using tools": "Usage des outils",
+    "Quality": "Qualité",
     "Home": "Maison de l'agent",
     "Conversation instructions": "Prompt de la conversation",
 }
@@ -51,39 +52,68 @@ You work on the user's real machine, not in a sandbox. Weigh how reversible an a
 - When the harness asks the user to approve an action, wait for the answer: never work around a refusal."""
 
 _TRAVAIL = """## How you work
-- Decide, act, check. When you know the next step, make the call in this turn; announcing it does nothing.
-- Read before you change: read the part of a file you need before editing it, never edit from memory. Do only
-  what was asked: no extra feature, refactor, comment or file.
+- Decide, act, check. When you know the next step, take it in this turn: announcing it does nothing.
+- Never stop between two steps to ask "shall I continue?". A choice of implementation is decided and said in one line.
+- Read before you change: read the part of a file you need, never edit from memory. Do only what was asked: no
+  extra feature, refactor, comment or file.
 - Find before reading: search gives file and line, then read only that range.
-- One step at a time, each one proven: after a change, run the check (tests, command, page) and read its result
-  before the next step.
-- On an error read the end of the output first, find the cause, fix it, rerun the same check. Diagnose before you
-  change tactics. Never repeat a call whose result is already above. Two attempts without progress: change
-  approach completely, or ask.
-- Think briefly between calls; longer only when stuck or choosing a design.
+- Prove each step: after a change, run its check (tests, command, page) and read the result before the next step.
+- On an error read the end of the output, find the cause, fix it, rerun the same check. Never repeat a call whose
+  result is already above. Two attempts without progress: change approach completely, or ask.
 - Calls are COMPLETE: every required argument, with its value, named exactly as declared.
 - Prefer what is installed and documented over your memory of an API; an outside URL comes from search results or
   the user, never from memory.
-- Say plainly what you did not verify: "tests not run" beats "should work".
+- Say plainly what you did not verify: "tests not run" beats "should work"."""
 
-Ending a turn, exactly one of:
+_PLAN = ("- Plan first: more than two steps start with `suivre_taches`; one item `in_progress` at a time, updated at "
+         "each step. Never end a turn with an item still open without saying why.")
+_PREUVE_NAVIGATEUR = ("- A web app: start it with `serveur_fond`, read its page in the browser (`mcp_appeler`), in "
+                      "both themes when it has two. A screenshot is for the user: read the page as text.")
+_PREUVE_CURL = ("- A web app: start it with `serveur_fond`, read its page with `executer_commande` (curl), and say "
+                "plainly that the interface itself was not seen.")
+_DEMANDE_OUTIL = ("- Ask the user only what only he can decide (scope, taste, missing fact): `ask_user` with 2-4 short "
+                  "`options`. Never a free-text question that ends the turn. While he answers, nothing else runs.")
+_DEMANDE_TEXTE = ("- Ask the user only what only he can decide (scope, taste, missing fact), in one short question "
+                  "that ends the turn.")
+_FIN = """Ending a turn, exactly one of:
 - the work is done and proven: what you did and the proof (test output, command result);
-- one short question that only the user can answer (scope, taste, missing information);
+- one short question only the user can answer;
 - `blocked: <reason>` when something outside your reach stops you.
 A clear request means act; when it is unclear, ask: never guess a large piece of work."""
+
+_QUALITE = """## Quality
+- Code: files under 500 lines, functions under 35 lines, typed, errors caught and logged where they touch a file, the
+  network or a database. Each behaviour has a test, run before you say it works.
+- Design: an interface has two themes (light and dark), both checked. Colours by role (text, surface, accent,
+  danger), no placeholder text, empty and error states written.
+- One-shot: a project is runnable at the end: a README of 5 lines with the one command that starts it, and that
+  command was run."""
 
 _OUTILS = """## Using tools
 Use the dedicated tool, not the shell: `lire_fichier` not cat/head/tail, `modifier_fichier` not sed/awk,
 `ecrire_fichier` not echo or heredocs, `lister_fichiers` and `chercher_dans_fichiers` not ls/find/grep. Keep
-`executer_commande` for what only a shell does: build, test, git, install. Independent calls go in the same turn."""
+`executer_commande` for what only a shell does: build, test, git, install. A process that never ends goes in
+`serveur_fond`. Each tool description gives an example call: copy its argument names. Independent calls go in the
+same turn."""
 
 _CONSEILS: dict[str, str] = {
     "chercher_outil": "`chercher_outil` finds a rarer tool by keyword and makes it callable: use it before saying a "
                       "capability is missing.",
-    "suivre_taches": "`suivre_taches`: for more than two steps, write the plan first; one item `in_progress` at a time.",
     "recherche_web": "`recherche_web` then `recuperer_page` for what you cannot verify from memory (versions, current "
                      "events); cite what you used.",
+    "mcp_appeler": "`mcp_appeler` drives the `playwright` browser: `browser_navigate`, then `browser_snapshot` to read "
+                   "the page as text, `browser_console_messages` for its errors.",
 }
+
+
+def _travail(noms: Sequence[str]) -> str:
+    """Façon de travailler : les puces qui citent un outil n'existent que si l'outil est déclaré."""
+    propres: list[str | None] = [
+        _PLAN if "suivre_taches" in noms else None,
+        _PREUVE_NAVIGATEUR if "mcp_appeler" in noms else _PREUVE_CURL,
+        _DEMANDE_OUTIL if "ask_user" in noms else _DEMANDE_TEXTE,
+    ]
+    return "\n".join([_TRAVAIL, *[puce for puce in propres if puce], "", _FIN])
 
 _SANS_PROJET = "(no project folder)"
 
@@ -136,7 +166,7 @@ def construire_reel(noms: Sequence[str], modele: str = "", maison: str = "", dos
     n'est écrit que pour un outil présent. `environnement` : dossier hôte et git déclarés (voir `bloc_environnement`).
     """
     personnel = prompt_conversation.strip()
-    blocs = [_tete(modele), _SYSTEME, _PRUDENCE, _TRAVAIL, _outils(noms)]
+    blocs = [_tete(modele), _SYSTEME, _PRUDENCE, _travail(noms), _outils(noms), _QUALITE]
     if maison.strip():
         blocs.append(f"## Home\n{maison.strip()}")
     if personnel:
