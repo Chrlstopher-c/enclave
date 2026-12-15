@@ -158,6 +158,15 @@ def prompt_systeme(prompt_conversation: str, modele: str = "",
     return composer(avec_bloc_vision(prompt_socle(modele, actifs, projet, hybride), vision), prompt_conversation)
 
 
+def prompt_socle_a_vide(modele: str = "") -> str:
+    """Socle réel d'une session sans conversation : outils du registre, maison, aucun prompt de conversation.
+
+    C'est ce que le modèle lirait avant le premier message ; le volet Configuration le mesure hors session.
+    """
+    noms = [d.nom for d in descriptions()]
+    return construire_reel(noms, modele, _bloc_maison(True, None, CONTEXTE_RECU_PAR_DEFAUT), "", "")
+
+
 __all__ = [
     "DescriptionOutil",
     "Outil",
@@ -169,6 +178,7 @@ __all__ = [
     "format_moteur",
     "groupes",
     "prompt_socle",
+    "prompt_socle_a_vide",
     "prompt_systeme",
     "liste_taches",
     "taches_detaillees",

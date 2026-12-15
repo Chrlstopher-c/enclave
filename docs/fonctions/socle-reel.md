@@ -22,6 +22,9 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   `SKILL.md`), 1 % du contexte, description à 120 caractères, reste compté ; sans `contexte_tokens`, comportement atelier.
 - `GET /chat/conversations/{id}/contexte` : ajoute `blocs: [{nom, jetons}]` (dont « Définitions d'outils ») et
   `blocs_total`.
+- `GET /chat/socle/contexte` : la même mesure sans conversation (socle réel à vide, `prompt_socle_a_vide` dans
+  `backend/outils/__init__.py`, historique vide par `contexte_hors_session` dans `backend/chat/generation.py`), pour le
+  volet Configuration de Noctis hors session. Mesure par `_mesure_contexte` (routes.py), partagée avec `/contexte`.
 
 ## Mesure
 Test de budget (`tests/test_socle_reel_v3.py`) : caractères / 3, faute de tokenizer dans l'environnement de test.

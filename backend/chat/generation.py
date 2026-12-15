@@ -397,6 +397,13 @@ def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteC
     return _construire_contexte(conversation_id, depot.lire_reglages(conversation_id), feuille, prefixe=False)
 
 
+def contexte_hors_session() -> _ContexteConstruit:
+    """Socle d'une session sans conversation (volet Configuration hors session) : historique vide."""
+    from backend.outils import prompt_socle_a_vide
+
+    return _ContexteConstruit(entete=prompt_socle_a_vide(_modele_charge() or ""), ancres=[], messages=[])
+
+
 def _socle_outils(reglages: ReglagesConversation, conversation_id: str | None = None) -> str:
     """Socle du harnais + prompt de conversation, ou le seul prompt si le harnais est indisponible.
 

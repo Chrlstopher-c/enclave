@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from functools import wraps
-from typing import ParamSpec, TypeVar
+from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import Response, StreamingResponse
@@ -55,6 +55,9 @@ from backend.projets import LiaisonProjet, chemin_projet
 from backend.chat.routes_effacements import routeur as _routeur_effacements
 from backend.chat.routes_profils import routeur as _routeur_profils
 from backend.chat.routes_externes import routeur as _routeur_externes
+
+if TYPE_CHECKING:
+    from backend.chat.port_inference import MessageInference
 
 PREFIXE = "/chat"
 
@@ -421,13 +424,33 @@ async def mesurer_contexte(conversation_id: str) -> dict[str, object]:
     même construction que `generation`. L'ancienne mesure (`/inference/contexte`) ne voyait ni le socle ni
     les outils et retirait les sorties d'outils — 24K affichés pour un contexte bien plus lourd (2026-11-10).
     """
-    from backend.chat import compaction, port_inference
+    from backend.chat import compaction
     from backend.chat.generation import contexte_de_branche
 
     depot.exiger_conversation(conversation_id)
     contexte = contexte_de_branche(conversation_id, depot.feuille_active(conversation_id))
     active = depot.lire_compaction_active(conversation_id, {a.id for a in contexte.ancres})
     messages = compaction.appliquer(contexte.entete, contexte.ancres, active)
+    return await _mesure_contexte(messages, contexte, conversation_id)
+
+
+@routeur.get("/socle/contexte")
+@_traduire_erreurs
+async def mesurer_socle() -> dict[str, object]:
+    """Poids du socle réel sans conversation (volet Configuration hors session) : même mesure, historique vide."""
+    from backend.chat import compaction
+    from backend.chat.generation import contexte_hors_session
+
+    contexte = contexte_hors_session()
+    return await _mesure_contexte(compaction.appliquer(contexte.entete, [], None), contexte, None)
+
+
+async def _mesure_contexte(
+    messages: list[MessageInference], contexte: "generation._ContexteConstruit", conversation_id: str | None,
+) -> dict[str, object]:
+    """Occupation mesurée par le moteur, complétée du détail par bloc ; non mesurable si le moteur ne sait pas."""
+    from backend.chat import port_inference
+
     mesurer = getattr(port_inference.obtenir_moteur(), "mesurer_detail", None)
     detail = await mesurer(messages) if mesurer is not None else None
     blocs = await _detail_blocs(conversation_id, contexte)
@@ -451,7 +474,7 @@ async def _compter_textes(textes: list[str]) -> list[int | None]:
     return list(comptage.tokens_par_texte)
 
 
-async def _detail_blocs(conversation_id: str, contexte: "generation._ContexteConstruit") -> dict[str, object]:
+async def _detail_blocs(conversation_id: str | None, contexte: "generation._ContexteConstruit") -> dict[str, object]:
     """Détail par bloc du prompt système et des définitions d'outils, pour le volet Configuration."""
     from backend.outils import format_moteur
     from backend.outils.socle_detail import detail_par_bloc
