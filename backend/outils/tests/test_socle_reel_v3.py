@@ -14,12 +14,12 @@ from backend.outils.socle_reel import FRONTIERE, construire_reel, decouper
 
 _OUTILS_REELS = (*DESCRIPTIONS, "chercher_outil", "suivre_taches", "recuperer_page", "mcp_appeler")
 _TOUS = (*_OUTILS_REELS, "ask_user")
-BUDGET_JETONS = 8000
-# Mesure GET /chat/socle/contexte (tokenizer Qwen, 2026-12-15) : 8 797 jetons, dont 2 228 pour le bloc « Maison de
-# l'agent » (skills de la machine, hors de ce test). Le texte testé pèse 19 323 caractères avant la réduction.
+BUDGET_JETONS = 7800
+# Mesure GET /chat/socle/contexte (tokenizer Qwen, 2026-12-15) du texte de 81186c3 : 8 468 jetons, dont 2 228
+# pour le bloc « Maison de l'agent » (skills de la machine, hors de ce test). Ce texte pèse 16 670 caractères.
 MAISON_JETONS = 2228
-CARACTERES_AVANT = 19323
-_CARACTERES_PAR_JETON = CARACTERES_AVANT / (8797 - MAISON_JETONS)
+CARACTERES_AVANT = 16670
+_CARACTERES_PAR_JETON = CARACTERES_AVANT / (8468 - MAISON_JETONS)
 
 
 def _definitions() -> list[dict[str, Any]]:
@@ -33,7 +33,9 @@ def _bloc(prompt: str, nom: str) -> str:
 
 def test_le_socle_dit_de_planifier_avancer_prouver_et_demander() -> None:
     prompt = construire_reel(_TOUS, "qwen-test")
-    for attendu in ("in_progress", "Never stop between two steps", "two themes", "ask_user", "2-4 short"):
+    for attendu in ("in_progress", "Never stop to ask", "two themes", "ask_user", "2-4 short",
+                    "Explore with the tools first", "Before concluding", "Only the tools declared",
+                    "Never `find /`", "whole disk"):
         assert attendu in prompt, attendu
 
 

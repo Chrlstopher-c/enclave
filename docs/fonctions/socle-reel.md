@@ -27,33 +27,39 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   volet Configuration de Noctis hors session. Mesure par `_mesure_contexte` (routes.py), partagée avec `/contexte`.
 
 ## Mesure
-Mesure réelle (`GET /chat/socle/contexte`, tokenizer Qwen, 2026-12-15) : **8 797 jetons avant**, dont « Maison de
-l'agent » 2 228 (skills de la machine, hors de ce module). Cible : ≤ 8 000 au total.
+Mesure réelle du texte de 81186c3 (`GET /chat/socle/contexte`, tokenizer Qwen, 2026-12-15) : **8 468 jetons**, dont
+2 228 pour « Maison de l'agent » (skills de la machine, hors de ce module). Ce texte pèse 16 670 caractères (prompt
+5 405 + définitions 11 265). Calibrage : 16 670 / (8 468 − 2 228) ≈ **2,67 caractères par jeton** (les définitions
+JSON pèsent plus de jetons que la prose ; l'ancien facteur 2,94 était faux).
 
-Test de budget (`tests/test_socle_reel_v3.py`) : (caractères du prompt sans maison + définitions JSON) / facteur, plus
-la maison, ≤ 8 000. Facteur = `CARACTERES_AVANT / (8797 - MAISON_JETONS)` = 19 323 / 6 569 ≈ 2,94 caractères par
-jeton (calibré sur le texte d'avant). Pas de tokenizer dans l'environnement de test.
+Itération 2 (mode réel, banc A : Qwen 6/10 contre Haiku 9/10) : prompt 4 128 + définitions 10 422 = 14 550 caractères,
+soit **~7 680 jetons estimés**, cible ≤ 7 800. Non mesuré ici (pas de tokenizer dans l'environnement) : à remesurer.
+Le test (`tests/test_socle_reel_v3.py`) applique ce calibrage : (caractères du prompt sans maison + définitions JSON)
+/ 2,67 + 2 228 ≤ 7 800.
 
-Par bloc, jetons mesurés avant (serveur) et estimés après (caractères × ratio du bloc avant ; **à remesurer** avec
-`GET /chat/socle/contexte` après déploiement, le tokenizer n'étant pas joignable ici) :
+Consignes ajoutées (banc A) : rester dans le dossier de travail, jamais `find /` ni `find ~` ; explorer avec les outils,
+agir, vérifier avant de conclure ; n'appeler que les outils déclarés. Jetons repris : redites (demande `ask_user`
+répétée, compaction, recherche web, conseil `chercher_outil`), descriptions et exemples d'appel raccourcis (l'exemple
+reste, le test l'exige).
 
-| Bloc | caractères avant → après | jetons avant → après (est.) |
+Par bloc, jetons estimés (caractères × 1 / 2,67) :
+
+| Bloc | caractères 81186c3 → it2 | jetons it2 (est.) |
 |---|---|---|
-| Règles de base (`socle.py`, hors module) | 1 458 → 1 458 | 406 → 406 |
-| Système | 602 → 460 | 139 → ~106 |
-| Prudence | 1 095 → 833 | 265 → ~202 |
-| Façon de travailler | 1 971 → 1 420 | 464 → ~334 |
-| Usage des outils | 1 001 → 633 | 324 → ~205 |
-| Qualité | 514 → 440 | 131 → ~112 |
-| Environnement | 149 → 149 | 43 → 43 |
-| Maison de l'agent (hors module) | — | 2 228 → 2 228 |
-| Définitions des 14 outils | 12 521 → 11 265 | 4 899 → ~4 408 |
-| **Total** | 19 323 → 16 670 | 8 797 → **~7 900 (est.)** |
+| Règles de base (`socle.py`, hors module) | 1 458 → 1 458 | ~546 |
+| Système | 460 → 210 | ~79 |
+| Prudence | 833 → 693 | ~260 |
+| Façon de travailler | 1 420 → 838 | ~314 |
+| Usage des outils | 633 → 449 | ~168 |
+| Qualité | 440 → 349 | ~131 |
+| Environnement | 149 → 108 | ~40 |
+| Maison de l'agent (hors module) | — | 2 228 (mesuré) |
+| Définitions (14 outils, dont 4 hors `descriptions_reel.py`) | 11 265 → 10 422 | ~3 900 |
+| **Total** | 16 670 → 14 550 | **~7 680 (est.)** |
 
-Les blocs comptés seuls font 8 899 jetons avant (somme) contre 8 797 au total : le total serveur est la référence.
-Marge après réduction : ~100 jetons seulement. Les définitions des 4 outils hors `descriptions_reel.py`
-(`suivre_taches`, `recuperer_page`, `mcp_appeler`, `chercher_outil`) et leurs paramètres ne se réduisent pas ici.
-Plus les définitions externes de Noctis (≤ 600 caractères chacune).
+Les 4 définitions hors `descriptions_reel.py` (`suivre_taches`, `recuperer_page`, `mcp_appeler`, `chercher_outil`)
+et leurs paramètres, ainsi que les paramètres des outils délégués, ne se réduisent pas ici. Plus les définitions
+externes de Noctis (≤ 600 caractères chacune).
 
 ## Branchement
 `registre.session_reelle(conversation_id)` = la conversation a des outils délégués ou définis par Noctis
