@@ -22,7 +22,8 @@ Règles de base 340, Système 139, Prudence 234, Travail 361, Outils 235, Maison
 14 outils (10 délégués + 4 internes) 3 071 : ~5,3 k jetons, plus les définitions externes de Noctis (≤ 600 caractères
 chacune). Plafond 8 k respecté.
 
-## Reste à brancher (hors périmètre de la story)
-`outils/__init__.py::prompt_socle` et `chat/generation.py::_socle_outils` doivent appeler `construire_reel` quand la
-conversation a des outils externes ; `registre.descriptions` doit passer par `descriptions_reel.appliquer` pour ces
-conversations ; `SuperviseurInference` n'a pas de `compter_tokens` public (`/outils` rend toujours `null`).
+## Branchement
+`registre.session_reelle(conversation_id)` = la conversation a des outils délégués ou définis par Noctis
+(`externes.configuration`). Alors `prompt_systeme(..., conversation_id)` rend `construire_reel` et
+`registre.descriptions` applique `descriptions_reel.appliquer` ; sinon atelier inchangé.
+Reste : `SuperviseurInference` n'a pas de `compter_tokens` public (`/outils` rend toujours `null`).
