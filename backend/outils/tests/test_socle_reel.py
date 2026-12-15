@@ -90,6 +90,28 @@ def test_chaque_outil_delegue_a_une_description_courte_en_forme_cc() -> None:
     assert decrites["suivre_taches"].description == originales["suivre_taches"].description
 
 
+def test_le_socle_envoye_est_reel_avec_outils_externes_et_atelier_sans(tmp_path: Path,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.inference import externes
+    from backend.outils import prompt_systeme
+
+    monkeypatch.setenv("ECHOHUB_AGENT_DIR", str(tmp_path / "agent"))
+    reset_settings_cache()
+    externes.definir("c-reelle", ["lire_fichier", "executer_commande"], [])
+    try:
+        reel = prompt_systeme("Sois bref.", "qwen-test", None, None, False, False, "c-reelle")
+        atelier = prompt_systeme("Sois bref.", "qwen-test", None, None, False, False, "c-atelier")
+        sans_id = prompt_systeme("Sois bref.", "qwen-test")
+        decrit = {d.nom: d.description for d in descriptions_registre(conversation_id="c-reelle")}
+        decrit_atelier = {d.nom: d.description for d in descriptions_registre(conversation_id="c-atelier")}
+    finally:
+        reset_settings_cache()
+    assert FRONTIERE in reel and "Acting with care" in reel and "Sois bref." in reel.split(FRONTIERE)[0]
+    assert FRONTIERE not in atelier and "Acting with care" not in atelier and atelier == sans_id
+    assert decrit["lire_fichier"] == DESCRIPTIONS["lire_fichier"]
+    assert decrit_atelier["lire_fichier"] != DESCRIPTIONS["lire_fichier"]
+
+
 def test_les_skills_du_mode_reel_suivent_l_usage_recent_et_le_budget(tmp_path: Path,
                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ECHOHUB_AGENT_DIR", str(tmp_path / "agent"))

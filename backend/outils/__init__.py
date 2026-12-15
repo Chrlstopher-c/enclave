@@ -30,10 +30,12 @@ from backend.outils.registre import (
     executer,
     format_moteur,
     groupes,
+    session_reelle,
 )
 from backend.agent import bloc_socle
 from backend.outils.awareness import regenerer as regenerer_awareness
 from backend.outils.socle import composer, construire
+from backend.outils.socle_reel import construire_reel
 from backend.outils.suivre_taches import liste_taches, taches_detaillees, taches_ouvertes
 
 
@@ -83,10 +85,10 @@ def _bloc_env(projet: str) -> str:
         return ""
 
 
-def _bloc_maison(fichiers: bool = True, projet: str | None = None) -> str:
+def _bloc_maison(fichiers: bool = True, projet: str | None = None, contexte_tokens: int | None = None) -> str:
     """Bloc de la maison de l'agent ; vide si elle est inaccessible — le socle part sans, jamais en échec."""
     try:
-        return bloc_socle(fichiers, projet)
+        return bloc_socle(fichiers, projet, contexte_tokens)
     except Exception as exc:  # noqa: BLE001 — la maison est un plus, jamais une condition
         logger.warning("Maison de l'agent indisponible : {}", exc)
         return ""
@@ -112,14 +114,45 @@ def avec_bloc_vision(socle: str, vision: bool) -> str:
     return f"{socle}\n\n{BLOC_VISION}"
 
 
+CONTEXTE_RECU_PAR_DEFAUT = 64_000  # budget des skills du socle réel (1 %) quand la fenêtre n'est pas connue
+
+
+def _dossier_reel(projet: str | None) -> str:
+    """Dossier réel du projet lié, ou vide : le bloc d'environnement le dit sans échouer."""
+    if not projet:
+        return ""
+    try:
+        from backend.projets.racine import chemin_projet
+
+        return str(chemin_projet(projet))
+    except Exception as exc:  # noqa: BLE001 — l'environnement est un plus, jamais une condition
+        logger.warning("Dossier du projet {} illisible : {}", projet, exc)
+        return ""
+
+
+def _prompt_reel(prompt_conversation: str, modele: str, actifs: Sequence[str] | None, projet: str | None,
+                 hybride: bool, vision: bool, conversation_id: str) -> str:
+    """Prompt d'une session réelle : socle réel, vision et maison avant la frontière, environnement après."""
+    from backend.inference import externes
+
+    declarees = descriptions(actifs, hybride=hybride, conversation_id=conversation_id)
+    noms = [d.nom for d in declarees] + [d["nom"] for d in externes.configuration(conversation_id).definitions]
+    maison = _bloc_maison(True, projet, CONTEXTE_RECU_PAR_DEFAUT)
+    if vision:
+        maison = f"{maison}\n\n{BLOC_VISION}"
+    return construire_reel(noms, modele, maison, _dossier_reel(projet), prompt_conversation)
+
+
 def prompt_systeme(prompt_conversation: str, modele: str = "",
                    actifs: Sequence[str] | None = None, projet: str | None = None, hybride: bool = False,
-                   vision: bool = False) -> str:
+                   vision: bool = False, conversation_id: str | None = None) -> str:
     """Prompt système complet : socle d'abord, prompt de la conversation ensuite.
 
     C'est le seul point d'entrée que la génération doit utiliser. Composer ailleurs ferait exister
     un chemin où le socle est oublié — et ce chemin serait justement celui où le modèle affabule.
     """
+    if conversation_id is not None and session_reelle(conversation_id):
+        return _prompt_reel(prompt_conversation, modele, actifs, projet, hybride, vision, conversation_id)
     return composer(avec_bloc_vision(prompt_socle(modele, actifs, projet, hybride), vision), prompt_conversation)
 
 

@@ -349,7 +349,7 @@ def _construire_contexte(
     """
     _charger_outils_externes(conversation_id)
     historique = _historique_branche(conversation_id, reglages, ancre)
-    entete = _socle_outils(reglages)
+    entete = _socle_outils(reglages, conversation_id)
     # Un message vide fait échouer la tokenisation de plusieurs gabarits de chat ; un message
     # `system` en historique doublonnerait le prompt système, qui est un réglage et non un tour.
     pieces_par_message = _pieces_du_contexte(historique)
@@ -397,7 +397,7 @@ def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteC
     return _construire_contexte(conversation_id, depot.lire_reglages(conversation_id), feuille, prefixe=False)
 
 
-def _socle_outils(reglages: ReglagesConversation) -> str:
+def _socle_outils(reglages: ReglagesConversation, conversation_id: str | None = None) -> str:
     """Socle du harnais + prompt de conversation, ou le seul prompt si le harnais est indisponible.
 
     Le socle énonce les outils réellement disponibles. Sans lui, les modèles chargés ici annoncent
@@ -409,7 +409,7 @@ def _socle_outils(reglages: ReglagesConversation) -> str:
         from backend.outils import prompt_systeme
 
         return prompt_systeme(reglages.prompt_systeme, _modele_charge() or "", outils_de_generation(reglages),
-                              reglages.projet, reglages.hybride, _vision_chargee())
+                              reglages.projet, reglages.hybride, _vision_chargee(), conversation_id)
     except Exception as exc:  # noqa: BLE001 — le socle est un plus, jamais une condition
         logger.warning("Socle d'outils indisponible ({}) : prompt de conversation seul.", exc)
         return reglages.prompt_systeme

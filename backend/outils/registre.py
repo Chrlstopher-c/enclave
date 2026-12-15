@@ -17,7 +17,7 @@ from typing import Any
 
 from loguru import logger
 
-from backend.outils import differes, recherche_web, sorties
+from backend.outils import descriptions_reel, differes, recherche_web, sorties
 from backend.outils.chercher_outil import OUTIL as OUTIL_CHERCHER_OUTIL
 from backend.outils.contrat import (
     LONGUEUR_RESULTAT_MAX, ContexteExecution, DescriptionOutil, EchecOutil, Outil, ResultatOutil, tronque_debut_fin,
@@ -150,7 +150,17 @@ def descriptions(actifs: Sequence[str] | None = None, *, hybride: bool = False,
             continue
         if _utilisable(nom, hybride):
             sortie.append(outil.description)
-    return sortie
+    return descriptions_reel.appliquer(sortie) if session_reelle(conversation_id) else sortie
+
+
+def session_reelle(conversation_id: str | None) -> bool:
+    """La conversation a des outils confiés à Noctis (délégués ou définis à l'extérieur) : session réelle."""
+    from backend.inference import externes  # import local : `inference` dépend de `outils`
+
+    if conversation_id is None:
+        return False
+    config = externes.configuration(conversation_id)
+    return bool(config.delegues or config.definitions)
 
 
 def format_moteur(actifs: Sequence[str] | None = None, *, hybride: bool = False,
