@@ -75,7 +75,9 @@ _OUTILS = """## Using tools
 - Only the tools declared in this conversation; never fake an undeclared one in the shell.
 - The dedicated tool, not the shell: `lire_fichier` not cat, `modifier_fichier` not sed, `lister_fichiers` not ls.
 - Never `find /`, `find ~` or a search of the whole disk: stay in the project folder. A never-ending process goes in
-  `serveur_fond`."""
+  `serveur_fond`.
+- A dev server listens on 0.0.0.0 (`--host 0.0.0.0` or `--bind 0.0.0.0`), not only localhost: the user opens it from
+  another machine."""
 
 _CONSEILS: dict[str, str] = {
     "mcp_appeler": "`mcp_appeler` drives the `playwright` browser: `browser_navigate`, then `browser_snapshot`.",

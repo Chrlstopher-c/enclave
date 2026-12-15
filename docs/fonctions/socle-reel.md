@@ -13,7 +13,7 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   livrable, demande par `ask_user` (2-4 options). Ces puces ne citent un outil que s'il est déclaré (`_travail`).
   « Prudence » : action irréversible ou vraie décision → `ask_user` si déclaré, sinon une question courte en texte ;
   sinon il avance seul (`_prudence`). Test : `tests/test_socle_reel_v3.py`.
-  La liste « Available tools » a été retirée (les définitions la portent). Le bloc « Qualité » donne les règles de code, de design (deux thèmes) et de one-shot (README de 5 lignes).
+  La liste « Available tools » a été retirée (les définitions la portent). Le bloc « Qualité » donne les règles de code, de design (deux thèmes) et de one-shot (README de 5 lignes). Le bloc « Usage des outils » dit qu'un serveur de dev écoute sur 0.0.0.0 (`--host 0.0.0.0` ou `--bind 0.0.0.0`), pour être joignable depuis un autre poste (budget estimé 7 726, plafond 7 800).
 - `backend/outils/descriptions_reel.py` : descriptions des 10 outils délégués, 70 mots au plus (quoi, quand, quand
   pas, puis `Example:` avec un appel court aux arguments requis). `appliquer(descriptions)` les
   pose sur les déclarations.
