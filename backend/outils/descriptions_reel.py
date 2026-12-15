@@ -16,59 +16,50 @@ MOTS_MAX = 70
 
 DESCRIPTIONS: dict[str, str] = {
     "lire_fichier": (
-        'Reads a file of the project, optionally a line range. Use it before `edit_file` or `write_file` on an '
-        'existing file, and after an error to see the real state. Prefer a range found with `search_files` or '
-        '`file_outline`. Not for listing folders (`list_files`), never `cat` or `head` in the shell. Example: '
-        'read_file {"path": "src/app.py", "start_line": 40, "end_line": 80}'
+        'Reads a project file, optionally a line range. Read it before `edit_file`. '
+        'Not for folders (`list_files`). Example: read_file {"path": "app.py", "start_line": 40}'
     ),
     "ecrire_fichier": (
-        'Creates a file, or replaces it entirely, with `content` given raw. Use it for new files and full rewrites '
-        'only; read an existing file first. For a few changed lines use `edit_file`. Never `echo >` or a heredoc in '
-        'the shell. Example: write_file {"path": "notes.md", "content": "# Notes"}'
+        'Creates a file, or replaces it whole, with `content` raw. New files and full rewrites only: for a few lines '
+        'use `edit_file`. Example: write_file {"path": "notes.md", "content": "# Notes"}'
     ),
     "ecrire_fichiers": (
-        'Writes several small independent files in one call. `files` is plain text: each file starts with a line '
-        '`=== FILE: <relative path> ===`, then its raw content. For the first files of a new module, not for a large '
-        'file (`write_file`) nor an existing one (`edit_file`). Example: write_files {"files": "=== FILE: a.py ===\\n'
-        'print(1)"}'
+        'Writes several small new files in one call. `files` is plain text: each file starts with '
+        '`=== FILE: <path> ===`, then its raw content. Example: write_files {"files": "=== FILE: a.py ===\\nprint(1)"}'
     ),
     "modifier_fichier": (
-        'Replaces one exact fragment of an existing file. Use it for any change to a file you have read. `old_string` '
-        'is copied verbatim, indentation included, and must occur exactly once or the call fails: add surrounding '
-        'lines. Not for new files (`write_file`), never `sed -i` in the shell. Example: edit_file {"path": "app.py", '
+        'Replaces one exact fragment of a file you have read. `old_string` is copied verbatim, indentation '
+        'included, and must occur once: add lines around it. Not for new files (`write_file`). '
+        'Example: edit_file {"path": "app.py", '
         '"old_string": "x = 1", "new_string": "x = 2"}'
     ),
     "lister_fichiers": (
-        'Lists the project files with their size; `glob` filters them. Use it to see what exists before naming a file, '
-        'and after a command that may have produced files. Not for text inside files (`search_files`), never `ls` or '
-        '`find` in the shell. Example: list_files {"glob": "*.py"}'
+        'Lists project files with their size; `glob` filters them. Not for text inside files (`search_files`). '
+        'Example: list_files {"glob": "*.py"}'
     ),
     "chercher_dans_fichiers": (
-        'Searches file contents for a text or regular expression, case-insensitive, and returns each match with file '
-        'and line. Use it to locate a function or a message, then read only that range with `read_file`. Not for file '
-        'names (`list_files`), never `grep` in the shell. Example: search_files {"pattern": "def main", "glob": "*.py"}'
+        'Searches file contents for a text or regex, case-insensitive; returns file and line per match. Then read '
+        'that range with `read_file`. Example: search_files {"pattern": "def main"}'
     ),
     "plan_fichier": (
-        'Shows the structure of a file: markdown headings, or the classes and functions of a code file, each with its '
-        'line range. Use it before reading a long file, then read only that section with `read_file`. Not for a short '
-        'file: just read it. Example: file_outline {"path": "server.py"}'
+        "Shows the structure of a file: headings, or classes and functions, with line ranges. Use it before a long "
+        'file, then read that section only. Example: file_outline {"path": "server.py"}'
     ),
     "executer_commande": (
-        'Runs a shell command in the project folder and returns stdout, stderr and the exit code: read the exit code '
-        'before saying it worked. Use it to build, test, run git, install. Non-interactive; `timeout_s` fits the job; '
-        '`background: true` for what does not end. Never to read or edit files, never `cd` out of the folder. Example: '
-        'run_command {"command": "pytest -q", "timeout_s": 300}'
+        'Runs a shell command in the project folder; returns stdout, stderr and the exit code: read the exit '
+        'code before saying it worked. For build, test, git, install. Never `cd` out of the folder. '
+        'Example: run_command {"command": "pytest -q"}'
     ),
     "serveur_fond": (
-        'Runs a process that never exits (dev server, watcher) in the background: `action` is start, logs, stop or '
-        'list, with a short `name`. Use it instead of `run_command`, which blocks until its timeout. After start, read '
-        'the logs once, then test with `run_command` (curl). Start returns at once: do not poll in a loop. Example: '
-        'background_process {"action": "start", "name": "app", "command": "uvicorn app:app --port 8000"}'
+        'Runs a process that never exits (dev server, watcher) in the background: `action` is start, logs, stop '
+        'or list, with a short `name`. Start returns at once: read the logs once, then test with `run_command` '
+        '(curl). Example: '
+        'background_process {"action": "start", "name": "app", "command": "uvicorn app:app"}'
     ),
     "presenter_fichier": (
-        'Shows a file as a card the user can open. Use it only with the `file_id` a tool returned in this '
-        'conversation, or a file the user attached, never an invented one. Not to introduce yourself or summarise: answer in text. '
-        'Call it once the file is final. Example: show_file {"file_id": "<id returned by a tool>"}'
+        'Shows a file as a card the user can open. Only a `file_id` a tool returned in this conversation, never '
+        'an invented one. Call it once the file is final; to summarise, answer in text. Example: show_file '
+        '{"file_id": "<id returned by a tool>"}'
     ),
 }
 

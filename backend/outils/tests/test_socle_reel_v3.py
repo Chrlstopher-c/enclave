@@ -15,7 +15,11 @@ from backend.outils.socle_reel import FRONTIERE, construire_reel, decouper
 _OUTILS_REELS = (*DESCRIPTIONS, "chercher_outil", "suivre_taches", "recuperer_page", "mcp_appeler")
 _TOUS = (*_OUTILS_REELS, "ask_user")
 BUDGET_JETONS = 8000
-_CARACTERES_PAR_JETON = 3
+# Mesure GET /chat/socle/contexte (tokenizer Qwen, 2026-12-15) : 8 797 jetons, dont 2 228 pour le bloc « Maison de
+# l'agent » (skills de la machine, hors de ce test). Le texte testé pèse 19 323 caractères avant la réduction.
+MAISON_JETONS = 2228
+CARACTERES_AVANT = 19323
+_CARACTERES_PAR_JETON = CARACTERES_AVANT / (8797 - MAISON_JETONS)
 
 
 def _definitions() -> list[dict[str, Any]]:
@@ -51,7 +55,7 @@ def test_le_socle_a_vide_tient_sous_le_budget_de_8_k_jetons() -> None:
     prompt = construire_reel(_TOUS, "qwen-test")
     definitions = json.dumps(_definitions(), ensure_ascii=False)
     assert len(_definitions()) == len(_OUTILS_REELS)
-    assert (len(prompt) + len(definitions)) / _CARACTERES_PAR_JETON <= BUDGET_JETONS
+    assert (len(prompt) + len(definitions)) / _CARACTERES_PAR_JETON + MAISON_JETONS <= BUDGET_JETONS
 
 
 def test_le_prefixe_avant_la_frontiere_ne_change_pas_d_un_tour_a_l_autre() -> None:

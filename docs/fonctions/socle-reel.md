@@ -13,9 +13,9 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   livrable, demande par `ask_user` (2-4 options). Ces puces ne citent un outil que s'il est déclaré (`_travail`).
   « Prudence » : action irréversible ou vraie décision → `ask_user` si déclaré, sinon une question courte en texte ;
   sinon il avance seul (`_prudence`). Test : `tests/test_socle_reel_v3.py`.
-  Le bloc « Qualité » donne les règles de code, de design (deux thèmes) et de one-shot (README de 5 lignes).
+  La liste « Available tools » a été retirée (les définitions la portent). Le bloc « Qualité » donne les règles de code, de design (deux thèmes) et de one-shot (README de 5 lignes).
 - `backend/outils/descriptions_reel.py` : descriptions des 10 outils délégués, 70 mots au plus (quoi, quand, quand
-  pas, contrainte, puis `Example:` avec un appel court aux noms et arguments publics). `appliquer(descriptions)` les
+  pas, puis `Example:` avec un appel court aux arguments requis). `appliquer(descriptions)` les
   pose sur les déclarations.
 - `backend/outils/socle_detail.py` : `detail_par_bloc` ; total = somme des blocs, `None` sans tokenizer.
 - `backend/agent/socle_agent.py` : `bloc_socle(..., contexte_tokens=N)` : skills triés par récence (date du
@@ -27,26 +27,33 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   volet Configuration de Noctis hors session. Mesure par `_mesure_contexte` (routes.py), partagée avec `/contexte`.
 
 ## Mesure
-Test de budget (`tests/test_socle_reel_v3.py`) : caractères / 3, faute de tokenizer dans l'environnement de test.
-Socle à vide = prompt des 15 noms déclarés (10 délégués, 4 internes, `ask_user`) + définitions JSON des 14 outils.
-Par bloc, prompt seul (maison vide, sans projet) :
+Mesure réelle (`GET /chat/socle/contexte`, tokenizer Qwen, 2026-12-15) : **8 797 jetons avant**, dont « Maison de
+l'agent » 2 228 (skills de la machine, hors de ce module). Cible : ≤ 8 000 au total.
 
-| Bloc | caractères | ~jetons (÷3) |
+Test de budget (`tests/test_socle_reel_v3.py`) : (caractères du prompt sans maison + définitions JSON) / facteur, plus
+la maison, ≤ 8 000. Facteur = `CARACTERES_AVANT / (8797 - MAISON_JETONS)` = 19 323 / 6 569 ≈ 2,94 caractères par
+jeton (calibré sur le texte d'avant). Pas de tokenizer dans l'environnement de test.
+
+Par bloc, jetons mesurés avant (serveur) et estimés après (caractères × ratio du bloc avant ; **à remesurer** avec
+`GET /chat/socle/contexte` après déploiement, le tokenizer n'étant pas joignable ici) :
+
+| Bloc | caractères avant → après | jetons avant → après (est.) |
 |---|---|---|
-| Règles de base | 1 458 | 486 |
-| Système | 602 | 201 |
-| Prudence | 1 095 | 365 |
-| Façon de travailler | 1 971 | 657 |
-| Usage des outils | 1 001 | 334 |
-| Qualité | 514 | 171 |
-| Environnement (sans projet) | 149 | 50 |
-| Prompt, total | 6 802 | ~2 267 |
-| Définitions des 14 outils | 12 521 | ~4 174 |
-| **Socle à vide** | | **~6 440** (plafond 8 k) |
+| Règles de base (`socle.py`, hors module) | 1 458 → 1 458 | 406 → 406 |
+| Système | 602 → 460 | 139 → ~106 |
+| Prudence | 1 095 → 833 | 265 → ~202 |
+| Façon de travailler | 1 971 → 1 420 | 464 → ~334 |
+| Usage des outils | 1 001 → 633 | 324 → ~205 |
+| Qualité | 514 → 440 | 131 → ~112 |
+| Environnement | 149 → 149 | 43 → 43 |
+| Maison de l'agent (hors module) | — | 2 228 → 2 228 |
+| Définitions des 14 outils | 12 521 → 11 265 | 4 899 → ~4 408 |
+| **Total** | 19 323 → 16 670 | 8 797 → **~7 900 (est.)** |
 
-Le ÷3 surestime le JSON des définitions (v2 mesurée au tokenizer Qwen : 3 071 jetons pour ces 14 outils). Mesure
-réelle à refaire avec `GET /contexte` sur une session chargée. Plus les définitions externes de Noctis (≤ 600 caractères
-chacune).
+Les blocs comptés seuls font 8 899 jetons avant (somme) contre 8 797 au total : le total serveur est la référence.
+Marge après réduction : ~100 jetons seulement. Les définitions des 4 outils hors `descriptions_reel.py`
+(`suivre_taches`, `recuperer_page`, `mcp_appeler`, `chercher_outil`) et leurs paramètres ne se réduisent pas ici.
+Plus les définitions externes de Noctis (≤ 600 caractères chacune).
 
 ## Branchement
 `registre.session_reelle(conversation_id)` = la conversation a des outils délégués ou définis par Noctis
