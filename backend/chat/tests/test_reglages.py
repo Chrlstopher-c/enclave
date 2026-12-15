@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from backend.chat.modeles import (
     MajParametres,
     MajReglages,
@@ -58,3 +60,20 @@ def test_sequences_arret_et_graine_passent_bien_dans_les_reglages() -> None:
     fusionnes = fusionner_reglages(actuels, patch)
     assert fusionnes.parametres.sequences_arret == ["<|fin|>"]
     assert fusionnes.parametres.graine == 42
+
+
+def test_defauts_du_modele_sont_ceux_d_une_conversation_neuve() -> None:
+    from backend.chat.routes import defauts_reglages
+
+    defauts = asyncio.run(defauts_reglages())
+    assert defauts == ReglagesConversation()
+    assert defauts.parametres.temperature == 0.6
+    assert defauts.parametres.max_tokens is None
+    assert defauts.outils_actifs is None
+
+
+def test_route_des_defauts_est_montee_sous_le_prefixe_des_conversations() -> None:
+    from backend.chat.routes import PREFIXE, routeur
+
+    chemins = {r.path for r in routeur.routes if hasattr(r, "methods") and "GET" in r.methods}
+    assert f"{PREFIXE}/reglages/defauts" in chemins

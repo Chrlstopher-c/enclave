@@ -144,6 +144,13 @@ async def lire_reglages(conversation_id: str) -> ReglagesConversation:
     return depot.lire_reglages(conversation_id)
 
 
+@routeur.get("/reglages/defauts", response_model=ReglagesConversation)
+@_traduire_erreurs
+async def defauts_reglages() -> ReglagesConversation:
+    """Réglages d'une conversation neuve : les défauts du modèle, rappelés sous chaque réglage du poste."""
+    return ReglagesConversation()
+
+
 @routeur.patch("/conversations/{conversation_id}/reglages", response_model=ReglagesConversation)
 @_traduire_erreurs
 async def modifier_reglages(conversation_id: str, corps: MajReglages) -> ReglagesConversation:
