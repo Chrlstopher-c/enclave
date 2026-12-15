@@ -92,3 +92,11 @@ def test_methodes_installees_listees_et_en_lecture_seule(maison: Path, tmp_path:
     installer_methodes(maison)
     assert (maison / "methodes" / "deboguer.md").read_text().startswith("---\nname: deboguer")
     assert not (maison / "methodes" / "perimee.md").exists()
+
+
+def test_bloc_socle_porte_les_consignes_de_travail():
+    from backend.agent.socle_agent import bloc_socle
+
+    bloc = bloc_socle(fichiers=True)
+    assert "WORKING RULES" in bloc and "jq" in bloc and "ONE question" in bloc
+    assert "WORKING RULES" not in bloc_socle(fichiers=False)

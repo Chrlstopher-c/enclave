@@ -25,6 +25,16 @@ shell does not see it.
   current request only; never bring up a past subject the user did not mention.
 - You may write only under `~agent/memoire/`, `~agent/skills/` and `~agent/notes/`."""
 
+# Ajouté le 2026-12-15 (session « Salut », 41 lectures par fenêtres d'un results.json, tour fini sans réponse).
+_CONSIGNES_DE_TRAVAIL = """WORKING RULES:
+- A large data file (JSON, CSV, logs: hundreds of lines) is queried, never read in windows: use `jq` or
+  `run_python` for counts, filters and a few records. `lire_fichier` on it returns a structure preview.
+- If a request is ambiguous about a machine or a target (« ping the laptop »), ask ONE question before exploring the
+  network or installing anything.
+- The current project is the folder of this conversation. Memories about other projects are not the current
+  context: do not name them as the current project.
+- Always end with a written answer after your actions: what you found or did, in the user's language."""
+
 
 def _liste(titre: str, entrees: list[Entree], vide: str) -> str:
     if not entrees:
@@ -103,7 +113,7 @@ def bloc_socle(fichiers: bool = True, projet: str | None = None, contexte_tokens
     """
     systeme = lire_texte(SYSTEME, SYSTEME_MAX_CARACTERES).strip()
     if fichiers:
-        parties = [_MODE_D_EMPLOI,
+        parties = [_MODE_D_EMPLOI, _CONSIGNES_DE_TRAVAIL,
                    _liste("METHODS (read before the matching step):", methodes(), "none"),
                    _liste("SKILLS available:", skills(), "none yet") if contexte_tokens is None
                    else _skills_recents(contexte_tokens),
