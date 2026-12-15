@@ -6,8 +6,10 @@ AWARENESS.md) n'y entre jamais — le modèle le lit à la demande, par section,
 
 from __future__ import annotations
 
-from backend.agent.catalogue import Entree, memoire, methodes, skills
-from backend.agent.maison import SYSTEME, lire_texte
+from pathlib import Path
+
+from backend.agent.catalogue import Entree, _entree, memoire, methodes, skills
+from backend.agent.maison import SYSTEME, lire_texte, racine
 
 SYSTEME_MAX_CARACTERES = 6_000
 
@@ -30,6 +32,47 @@ def _liste(titre: str, entrees: list[Entree], vide: str) -> str:
     return f"{titre}\n" + "\n".join(f"- {e.nom} — {e.description[:110]} ({e.chemin})" for e in entrees)
 
 
+DESCRIPTION_SKILL_MAX = 120
+PART_CONTEXTE_SKILLS = 0.01
+# Borne basse prudente pour passer du budget en jetons à un budget en caractères : le tokenizer n'est pas disponible
+# ici, et un budget qui déborde coûte plus qu'une liste un peu courte.
+CARACTERES_PAR_JETON = 3
+
+
+def _date_modification(fichier: Path) -> float:
+    try:
+        return fichier.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _skills_recents(contexte_tokens: int) -> str:
+    """Skills, les plus récemment modifiés d'abord, tant que la liste tient dans 1 % du contexte (conception § 2.4).
+
+    Description coupée à 120 caractères (contrat). Les skills qui ne tiennent pas sont comptés, jamais cachés.
+    """
+    base = racine()
+    fichiers = sorted((base / "skills").glob("*/SKILL.md"), key=_date_modification, reverse=True)
+    budget = int(contexte_tokens * PART_CONTEXTE_SKILLS * CARACTERES_PAR_JETON)
+    lignes: list[str] = []
+    utilises = 0
+    for fichier in fichiers:
+        entree = _entree(fichier, base, fichier.parent.name)
+        if entree is None:
+            continue
+        ligne = f"- {entree.nom} — {entree.description[:DESCRIPTION_SKILL_MAX]} ({entree.chemin})"
+        if utilises + len(ligne) + 1 > budget:
+            break
+        lignes.append(ligne)
+        utilises += len(ligne) + 1
+    titre = "SKILLS available:"
+    if not fichiers:
+        return f"{titre}\n  (none yet)"
+    reste = len(fichiers) - len(lignes)
+    suite = [f"({reste} more in `~agent/skills/`: list that folder to see them.)"] if reste else []
+    return "\n".join([titre, *lignes, *suite])
+
+
 def _memoire_pertinente(projet: str | None) -> str:
     """Index de mémoire ; en mode projet, seulement les souvenirs qui nomment ce projet (2026-11-25 : six souvenirs
     hors sujet — wifi, worm… — étaient relus à chaque tour d'un projet neuf)."""
@@ -48,8 +91,11 @@ In this conversation you have no file tools: you cannot open your home, your met
 memory index below only to understand the user; never offer work that needs tools you do not have here."""
 
 
-def bloc_socle(fichiers: bool = True, projet: str | None = None) -> str:
+def bloc_socle(fichiers: bool = True, projet: str | None = None, contexte_tokens: int | None = None) -> str:
     """Bloc à ajouter au socle d'outils.
+
+    `contexte_tokens` (mode réel) : la liste des skills suit l'usage récent et le budget de 1 % du contexte, au lieu
+    de la liste par nom bornée à 40 du mode atelier, qui reste inchangée.
 
     `fichiers` faux (profil sans outils de fichiers, ex. « Conversation ») : seuls l'index de mémoire et les
     consignes restent. Le mode d'emploi, les méthodes et les skills supposent de lire des fichiers ; les lui
@@ -59,7 +105,8 @@ def bloc_socle(fichiers: bool = True, projet: str | None = None) -> str:
     if fichiers:
         parties = [_MODE_D_EMPLOI,
                    _liste("METHODS (read before the matching step):", methodes(), "none"),
-                   _liste("SKILLS available:", skills(), "none yet"),
+                   _liste("SKILLS available:", skills(), "none yet") if contexte_tokens is None
+                   else _skills_recents(contexte_tokens),
                    _memoire_pertinente(projet)]
     else:
         parties = [_SANS_FICHIERS, _liste("MEMORY index:", memoire(), "empty")]

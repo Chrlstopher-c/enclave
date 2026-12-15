@@ -29,5 +29,7 @@ def test_la_mesure_part_du_contexte_de_generation(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(routes.depot, "lire_compaction_active", lambda _id, _ids: None)
     contexte = _ContexteConstruit(entete="SOCLE + OUTILS", ancres=[], messages=[], outils_actifs=None, projet=None)
     monkeypatch.setattr("backend.chat.generation.contexte_de_branche", lambda _id, _f: contexte)
-    assert asyncio.run(routes.mesurer_contexte("c1")) == {"mesurable": True, "tokens_mesures": 42}
+    reponse = asyncio.run(routes.mesurer_contexte("c1"))
+    assert reponse["mesurable"] is True and reponse["tokens_mesures"] == 42
+    assert reponse["blocs_total"] is None or reponse["blocs_total"] >= 0
     assert moteur.vus[0][0].role == "system" and moteur.vus[0][0].contenu == "SOCLE + OUTILS"

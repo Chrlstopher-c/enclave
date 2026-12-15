@@ -430,11 +430,36 @@ async def mesurer_contexte(conversation_id: str) -> dict[str, object]:
     messages = compaction.appliquer(contexte.entete, contexte.ancres, active)
     mesurer = getattr(port_inference.obtenir_moteur(), "mesurer_detail", None)
     detail = await mesurer(messages) if mesurer is not None else None
+    blocs = await _detail_blocs(conversation_id, contexte)
     if detail is None:
-        return {"mesurable": False, "raison": "Le moteur ne sait pas mesurer le contexte.", "postes": [],
+        return {**blocs, "mesurable": False, "raison": "Le moteur ne sait pas mesurer le contexte.", "postes": [],
                 "avertissements": [], "moteur": None, "modele": None, "contexte_total": None,
                 "contexte_plan": None, "tokens_mesures": None, "tokens_libres": None, "depassement_tokens": None}
-    return detail
+    return {**detail, **blocs}
+
+
+async def _compter_textes(textes: list[str]) -> list[int | None]:
+    """Jetons de chaque texte au tokenizer du modèle chargé ; `None` partout si rien n'est mesurable."""
+    from backend.inference import superviseur
+
+    actif = getattr(superviseur, "_actif", None)
+    if actif is None:
+        return [None] * len(textes)
+    comptage = await actif.compter_tokens(textes)
+    if not comptage.possible or len(comptage.tokens_par_texte) != len(textes):
+        return [None] * len(textes)
+    return list(comptage.tokens_par_texte)
+
+
+async def _detail_blocs(conversation_id: str, contexte: "generation._ContexteConstruit") -> dict[str, object]:
+    """Détail par bloc du prompt système et des définitions d'outils, pour le volet Configuration."""
+    from backend.outils import format_moteur
+    from backend.outils.socle_detail import detail_par_bloc
+
+    definitions = [json.dumps(d, ensure_ascii=False)
+                   for d in format_moteur(contexte.outils_actifs, hybride=contexte.hybride,
+                                          conversation_id=conversation_id)]
+    return await detail_par_bloc(contexte.entete, definitions, _compter_textes)
 
 routeur.include_router(_routeur_effacements)
 routeur.include_router(_routeur_profils)
