@@ -35,6 +35,10 @@ _CONSIGNES_DE_TRAVAIL = """WORKING RULES:
   context: do not name them as the current project.
 - `/tmp` is in RAM: never create a venv, `node_modules`, a model or any big file there (it froze the machine on
   2026-12-15). Put them in the project folder (`.venv`, `node_modules`) and keep `/tmp` for small scratch files.
+- A long command (server, install, build, long test, download) starts in the background: `executer_commande` with
+  `en_fond: true`, or `serveur_fond` for a server. Do other work, then read its output (`serveur_fond` logs), check it
+  is finished (`list`) and stop it (`stop`) by its id. Never sit and wait on it; past 60 s a command goes to the
+  background by itself anyway.
 - Always end with a written answer after your actions: what you found or did, in the user's language."""
 
 
