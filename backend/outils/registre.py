@@ -155,9 +155,29 @@ def descriptions(actifs: Sequence[str] | None = None, *, hybride: bool = False,
 
 def format_moteur(actifs: Sequence[str] | None = None, *, hybride: bool = False,
                   conversation_id: str | None = None) -> list[dict[str, Any]]:
-    """Liste `tools=` telle que `create_chat_completion` l'attend, filtrée par la sélection et la disponibilité."""
-    return [description.vers_format_moteur()
-            for description in descriptions(actifs, hybride=hybride, conversation_id=conversation_id)]
+    """Liste `tools=` telle que `create_chat_completion` l'attend, filtrée par la sélection et la disponibilité.
+
+    Les définitions externes de la conversation suivent les outils du registre, dans leur ordre de déclaration.
+    """
+    from backend.inference import externes  # import local : `inference` dépend de `outils`
+
+    internes = [description.vers_format_moteur()
+                for description in descriptions(actifs, hybride=hybride, conversation_id=conversation_id)]
+    return [*internes, *externes.definitions_moteur(conversation_id)]
+
+
+def preparer_externe(nom: str, arguments: object) -> tuple[str, dict[str, Any]]:
+    """Nom et arguments d'un appel confié à Noctis : normalisés comme un outil interne, tels quels sinon."""
+    charge = _arguments(arguments)
+    outil = _OUTILS.get(nom)
+    if outil is None:
+        return nom, charge
+    return nom, outil.description.normaliser(charge)
+
+
+def rendre_resultat_externe(texte: str, contexte: ContexteExecution) -> str:
+    """Texte posté par Noctis, rendu au modèle comme la sortie d'un outil interne (troncature comprise)."""
+    return _rendre_texte(texte, contexte)
 
 
 def groupes() -> dict[str, str]:

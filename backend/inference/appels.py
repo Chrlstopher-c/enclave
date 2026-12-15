@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import uuid
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
-from backend.inference import anti_boucle, voix
+from backend.inference import anti_boucle, externes, voix
 from backend.inference.activite import Ecriture
 from backend.inference.engines_adapters.contrat import MessageChat, PartieContenu, PartieImageChemin, PartieTexte
 from backend.inference.harnais import OUTILS_ECRITURE, OUTILS_EXECUTION, EtatBoucle
@@ -27,6 +28,8 @@ from backend.inference.harnais_outils import (
     BALISE_SORTIE_OUVRANTE,
     _annonce,
 )
+
+from backend.outils.noms_publics import PUBLIC
 
 if TYPE_CHECKING:
     from backend.outils.contrat import ContexteExecution
@@ -100,6 +103,8 @@ async def jouer_appels(
             yield {"texte": etape["texte"]}
         if "activite" in etape:
             yield {"activite": etape["activite"]}
+        if "appel_externe" in etape:
+            yield {"appel_externe": etape["appel_externe"]}
         if etape.get("succes"):
             etat.aboutis += 1
         if etape.get("nom") == "suivre_taches" and etape.get("succes"):
@@ -115,10 +120,18 @@ async def _taches_mises_a_jour(contexte: ContexteExecution, etat: EtatBoucle) ->
     yield {"activite": etat.activite.instantane(force=True)}
 
 
+def evenement_externe(appel_id: str, nom: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Charge de l'événement `appel_externe` : ce que Noctis doit exécuter pour cet appel."""
+    return {"type": "appel_externe", "appel_id": appel_id, "outil": nom, "nom_public": PUBLIC.get(nom, nom),
+            "arguments": arguments}
+
+
 async def executer_appels(
     appels: list[dict[str, Any]], messages: list[MessageChat], contexte: ContexteExecution, etat: EtatBoucle,
 ) -> AsyncIterator[dict[str, Any]]:
     """Exécute les appels demandés, en annonçant chacun dans le flux, et enrichit la conversation."""
+    from backend.outils.registre import preparer_externe, rendre_resultat_externe
+
     notes: list[str] = []
     for rang, appel in enumerate(appels):
         nom, arguments = texte_appel(appel)
@@ -127,11 +140,20 @@ async def executer_appels(
                         f"{BALISE_ENTREE_FERMANTE}"}
         etat.activite.execution(nom)
         yield {"activite": etat.activite.instantane(force=True)}
-        texte, succes = await executer_un(nom, arguments, contexte)
+        if externes.est_externe(contexte.conversation_id, nom):
+            # Outil délégué ou externe : EchoHub ne l'exécute jamais, il attend le résultat posté par Noctis.
+            nom, arguments = preparer_externe(nom, arguments)
+            appel_id = uuid.uuid4().hex
+            yield {"appel_externe": evenement_externe(appel_id, nom, arguments)}
+            texte, succes = await externes.suspendre(contexte.conversation_id, appel_id, nom,
+                                                     PUBLIC.get(nom, nom), arguments)
+            texte = rendre_resultat_externe(texte, contexte)
+        else:
+            texte, succes = await executer_un(nom, arguments, contexte)
+            maj_verification(etat, nom, succes)
         note = anti_boucle.observer(etat.repetition, nom, arguments, texte, succes, nom in OUTILS_ECRITURE)
         if note is not None:
             notes.append(note)
-        maj_verification(etat, nom, succes)
         etat.dernier_succes = succes
         rendu = anti_boucle.renvoi_resultat(etat.repetition, nom, texte)
         yield {"texte": bloc_sortie(texte, succes), "succes": succes, "nom": nom}

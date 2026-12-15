@@ -88,7 +88,13 @@ def liberer(generation: GenerationActive) -> None:
 
 
 def annuler(conversation_id: str) -> bool:
-    """Demande l'arrêt de la génération en cours. Retourne `False` s'il n'y en a pas."""
+    """Demande l'arrêt de la génération en cours. Retourne `False` s'il n'y en a pas.
+
+    Un appel délégué encore ouvert (Noctis n'a pas répondu) est résolu en échec : le tour se ferme sans attendre.
+    """
+    from backend.inference import externes  # import local : `inference` dépend de `chat` par ce paquet
+
+    externes.annuler_tout(conversation_id)
     generation = _actives.get(conversation_id)
     if generation is None:
         return False
