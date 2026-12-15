@@ -11,6 +11,8 @@ Prompt système d'une conversation qui travaille sur la vraie machine par les ou
   Plus de « conteneur isolé » ni de « build here without asking ». `decouper(entete)` redonne les blocs par titre.
   v3 : « Façon de travailler » planifie (`suivre_taches`), avance sans demander « je continue ? », prouve chaque
   livrable, demande par `ask_user` (2-4 options). Ces puces ne citent un outil que s'il est déclaré (`_travail`).
+  « Prudence » : action irréversible ou vraie décision → `ask_user` si déclaré, sinon une question courte en texte ;
+  sinon il avance seul (`_prudence`). Test : `tests/test_socle_reel_v3.py`.
   Le bloc « Qualité » donne les règles de code, de design (deux thèmes) et de one-shot (README de 5 lignes).
 - `backend/outils/descriptions_reel.py` : descriptions des 10 outils délégués, 70 mots au plus (quoi, quand, quand
   pas, contrainte, puis `Example:` avec un appel court aux noms et arguments publics). `appliquer(descriptions)` les
@@ -30,14 +32,14 @@ Par bloc, prompt seul (maison vide, sans projet) :
 |---|---|---|
 | Règles de base | 1 458 | 486 |
 | Système | 602 | 201 |
-| Prudence | 971 | 324 |
+| Prudence | 1 095 | 365 |
 | Façon de travailler | 1 971 | 657 |
 | Usage des outils | 1 001 | 334 |
 | Qualité | 514 | 171 |
 | Environnement (sans projet) | 149 | 50 |
-| Prompt, total | 6 666 | ~2 222 |
+| Prompt, total | 6 802 | ~2 267 |
 | Définitions des 14 outils | 12 521 | ~4 174 |
-| **Socle à vide** | | **~6 400** (plafond 8 k) |
+| **Socle à vide** | | **~6 440** (plafond 8 k) |
 
 Le ÷3 surestime le JSON des définitions (v2 mesurée au tokenizer Qwen : 3 071 jetons pour ces 14 outils). Mesure
 réelle à refaire avec `GET /contexte` sur une session chargée. Plus les définitions externes de Noctis (≤ 600 caractères

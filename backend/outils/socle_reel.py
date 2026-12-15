@@ -41,15 +41,19 @@ _SYSTEME = """## System
 
 _PRUDENCE = """## Acting with care
 You work on the user's real machine, not in a sandbox. Weigh how reversible an action is and how far it reaches.
-- Reading, searching, building and testing inside the project folder: go ahead.
-- Ask first, in one short question, before: deleting, moving or overwriting files you did not create in this
-  conversation; discarding uncommitted work; `git reset`, `git push`, `git stash`, `git clean`; uninstalling;
-  killing a process; sending anything outside (mail, message, upload); touching files outside the project folder.
+- Reading, searching, building and testing inside the project folder: go ahead, alone.
+- Irreversible or far-reaching: deleting, moving or overwriting files you did not create in this conversation;
+  discarding uncommitted work; `git reset`, `git push`, `git stash`, `git clean`; uninstalling; killing a process;
+  sending anything outside (mail, message, upload); touching files outside the project folder.
 - Never remove an obstacle by a destructive shortcut: no `--no-verify`, no deleted lock file, no `rm -rf` to
   "start clean". Find the cause.
 - An unknown file or folder may be the user's work: look at it before touching it.
 - Stop a process only by the PID you started. An approval covers that one action, not the next.
 - When the harness asks the user to approve an action, wait for the answer: never work around a refusal."""
+_DEMANDE_PRUDENCE_OUTIL = ("- Before such an action, or for a real decision only he can make: "
+                           "`ask_user` with 2-4 short `options`. Otherwise go ahead alone.")
+_DEMANDE_PRUDENCE_TEXTE = ("- Before such an action, or for a real decision only he can make: "
+                           "one short question in text that ends the turn. Otherwise go ahead alone.")
 
 _TRAVAIL = """## How you work
 - Decide, act, check. When you know the next step, take it in this turn: announcing it does nothing.
@@ -104,6 +108,12 @@ _CONSEILS: dict[str, str] = {
     "mcp_appeler": "`mcp_appeler` drives the `playwright` browser: `browser_navigate`, then `browser_snapshot` to read "
                    "the page as text, `browser_console_messages` for its errors.",
 }
+
+
+def _prudence(noms: Sequence[str]) -> str:
+    """Prudence : l'action irréversible ou la vraie décision se pose par `ask_user` si déclaré, sinon en texte."""
+    demande = _DEMANDE_PRUDENCE_OUTIL if "ask_user" in noms else _DEMANDE_PRUDENCE_TEXTE
+    return "\n".join([_PRUDENCE, demande])
 
 
 def _travail(noms: Sequence[str]) -> str:
@@ -166,7 +176,7 @@ def construire_reel(noms: Sequence[str], modele: str = "", maison: str = "", dos
     n'est écrit que pour un outil présent. `environnement` : dossier hôte et git déclarés (voir `bloc_environnement`).
     """
     personnel = prompt_conversation.strip()
-    blocs = [_tete(modele), _SYSTEME, _PRUDENCE, _travail(noms), _outils(noms), _QUALITE]
+    blocs = [_tete(modele), _SYSTEME, _prudence(noms), _travail(noms), _outils(noms), _QUALITE]
     if maison.strip():
         blocs.append(f"## Home\n{maison.strip()}")
     if personnel:

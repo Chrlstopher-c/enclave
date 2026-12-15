@@ -71,3 +71,17 @@ def test_chaque_outil_delegue_a_un_exemple_d_appel_public_et_valide() -> None:
         schema = definitions[public]
         assert set(arguments) <= set(schema["properties"]), nom
         assert set(schema.get("required", [])) <= set(arguments), nom
+
+
+def test_la_prudence_pose_ask_user_et_jamais_la_question_libre_avec_ask_user_declare() -> None:
+    prompt = construire_reel(_TOUS, "qwen-test")
+    prudence = _bloc(prompt, "Prudence")
+    assert "Ask first" not in prompt and "in one short question, before" not in prompt
+    assert "`ask_user`" in prudence and "2-4" in prudence and "in text" not in prudence
+    assert "one short question" not in prudence
+
+
+def test_la_prudence_sans_ask_user_demande_une_question_courte_en_texte() -> None:
+    sans = tuple(n for n in _TOUS if n != "ask_user")
+    prudence = _bloc(construire_reel(sans, "qwen-test"), "Prudence")
+    assert "ask_user" not in prudence and "in text" in prudence and "one short question" in prudence
