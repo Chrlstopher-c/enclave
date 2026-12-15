@@ -10,10 +10,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from backend.chat import depot
+from backend.chat.modeles import ResumeConversation
 from backend.chat.routes_externes import routeur
 from backend.inference import externes
 
 CHEMIN = "/chat/conversations/conv-routes/appels"
+DEFINITION = {"nom": "outil_noctis", "description": "Outil de Noctis", "parametres": {"type": "object"}}
 
 
 @asynccontextmanager
@@ -51,3 +54,21 @@ def test_seconde_reponse_au_meme_appel_donne_409_et_la_premiere_debloque_le_tour
     premier, second, resultat = asyncio.run(scenario())
     assert (premier, second) == (200, 409)
     assert resultat == ("fait", True)
+
+
+def test_patch_persiste_les_outils_externes_et_les_relit_apres_rechargement(conversation: ResumeConversation) -> None:
+    chemin = f"/chat/conversations/{conversation.id}/outils_externes"
+    corps = {"version": 1, "delegues": ["lire_fichier"], "definitions": [DEFINITION]}
+
+    async def scenario() -> tuple[int, object]:
+        async with _client() as client:
+            patch = await client.patch(chemin, json=corps)
+        externes.definir(conversation.id, [], [])  # le registre en mémoire repart de zéro, comme après un redémarrage
+        async with _client() as client:
+            lecture = await client.get(chemin)
+        return patch.status_code, lecture.json()
+
+    statut, relu = asyncio.run(scenario())
+    assert statut == 200
+    assert relu == {"delegues": ["lire_fichier"], "definitions": [DEFINITION]}
+    assert depot.lire_outils_externes(conversation.id) == {"delegues": ["lire_fichier"], "definitions": [DEFINITION]}

@@ -397,9 +397,23 @@ class EvenementCommande(BaseModel):
     commande: dict[str, Any]
 
 
+class EvenementAppelExterne(BaseModel):
+    """Appel confié à Noctis : le tour attend le résultat posté sur `/appels/{appel_id}`.
+
+    CONTRAT (`controle/contrat/outils-externes.md`) : `outil` est le nom interne, `nom_public` celui qu'affiche
+    l'interface. EchoHub n'exécute jamais cet appel lui-même.
+    """
+
+    type: Literal["appel_externe"] = "appel_externe"
+    appel_id: str
+    outil: str
+    nom_public: str
+    arguments: dict[str, Any]
+
+
 EvenementFlux = (
     EvenementDebut | EvenementFragment | EvenementCompaction | EvenementFin | EvenementErreur
-    | EvenementActivite | EvenementCommande
+    | EvenementActivite | EvenementCommande | EvenementAppelExterne
 )
 
 

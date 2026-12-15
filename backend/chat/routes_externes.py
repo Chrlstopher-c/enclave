@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.chat import depot
 from backend.inference import externes
 from backend.outils import registre
 
@@ -45,17 +46,19 @@ def _noms_internes() -> set[str]:
 
 
 def _vue(conversation_id: str) -> dict[str, Any]:
-    config = externes.configuration(conversation_id)
-    return {"delegues": sorted(config.delegues), "definitions": config.definitions}
+    document = depot.lire_outils_externes(conversation_id)
+    return {"delegues": sorted(document["delegues"]), "definitions": document["definitions"]}
 
 
 @routeur.patch("/conversations/{conversation_id}/outils_externes")
 async def definir_outils_externes(conversation_id: str, corps: OutilsExternes) -> dict[str, Any]:
-    """Déclare les outils délégués (noms internes connus du registre) et les définitions externes."""
+    """Déclare les outils délégués (noms internes connus du registre) et les définitions externes, en base."""
     inconnus = sorted(set(corps.delegues) - _noms_internes())
     if inconnus:
         raise HTTPException(status_code=422, detail=f"Outils délégués inconnus : {', '.join(inconnus)}.")
-    externes.definir(conversation_id, corps.delegues, [d.model_dump() for d in corps.definitions])
+    definitions = [d.model_dump() for d in corps.definitions]
+    depot.ecrire_outils_externes(conversation_id, corps.delegues, definitions)
+    externes.definir(conversation_id, corps.delegues, definitions)
     return _vue(conversation_id)
 
 

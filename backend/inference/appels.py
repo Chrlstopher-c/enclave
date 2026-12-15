@@ -144,9 +144,9 @@ async def executer_appels(
             # Outil délégué ou externe : EchoHub ne l'exécute jamais, il attend le résultat posté par Noctis.
             nom, arguments = preparer_externe(nom, arguments)
             appel_id = uuid.uuid4().hex
+            futur = externes.ouvrir(contexte.conversation_id, appel_id, nom, PUBLIC.get(nom, nom), arguments)
             yield {"appel_externe": evenement_externe(appel_id, nom, arguments)}
-            texte, succes = await externes.suspendre(contexte.conversation_id, appel_id, nom,
-                                                     PUBLIC.get(nom, nom), arguments)
+            texte, succes = await externes.attendre(contexte.conversation_id, appel_id, futur)
             texte = rendre_resultat_externe(texte, contexte)
         else:
             texte, succes = await executer_un(nom, arguments, contexte)

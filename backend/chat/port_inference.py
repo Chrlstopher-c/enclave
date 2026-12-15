@@ -153,7 +153,18 @@ class ModeleTour(BaseModel):
     messages: list[dict[str, Any]]
 
 
-ElementFlux = FragmentTexte | StatistiquesGeneration | ActiviteGeneration | ModeleTour
+class AppelExterneGeneration(BaseModel):
+    """Appel confié à Noctis, tel que `chat` le relaie au flux : la charge de l'événement `appel_externe`.
+
+    Forme appartenant au contrat `controle/contrat/outils-externes.md` ; `chat` ne l'interprète pas.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    appel: dict[str, Any]
+
+
+ElementFlux = FragmentTexte | StatistiquesGeneration | ActiviteGeneration | ModeleTour | AppelExterneGeneration
 
 
 @runtime_checkable

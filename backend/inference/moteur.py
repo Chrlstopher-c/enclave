@@ -66,6 +66,8 @@ class MoteurChat:
                     yield {"activite": etape["activite"]}
                 elif "modele_tour" in etape:
                     yield {"modele_tour": etape["modele_tour"]}
+                elif "appel_externe" in etape:
+                    yield {"appel_externe": etape["appel_externe"]}
         finally:
             consignes.jeter(contexte.conversation_id)
         ecoule = time.monotonic() - debut

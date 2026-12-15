@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from typing import Any
 
 from loguru import logger
 from pydantic import BaseModel
@@ -140,6 +141,13 @@ CREATE TABLE IF NOT EXISTS chat_modeles_tour (
     racine_id  TEXT NOT NULL,
     messages   TEXT NOT NULL,
     cree_le    TEXT NOT NULL
+);
+
+-- Outils délégués et définitions externes d'une conversation (contrat outils-externes.md), en un document JSON.
+CREATE TABLE IF NOT EXISTS chat_outils_externes (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+    document        TEXT NOT NULL,
+    maj_le          TEXT NOT NULL
 );
 """
 
@@ -430,6 +438,40 @@ def ecrire_reglages(conversation_id: str, reglages: ReglagesConversation) -> Reg
         ),
     )
     return reglages
+
+
+class _LigneOutilsExternes(BaseModel):
+    """Ligne brute de `chat_outils_externes` : un document JSON."""
+
+    document: str
+
+
+def lire_outils_externes(conversation_id: str) -> dict[str, Any]:
+    """Outils délégués et définitions externes écrits pour la conversation ; vides si rien n'a été déclaré."""
+    ligne = fetch_one(_LigneOutilsExternes, "SELECT document FROM chat_outils_externes WHERE conversation_id = ?",
+                      (conversation_id,))
+    if ligne is None:
+        return {"delegues": [], "definitions": []}
+    try:
+        return dict(json.loads(ligne.document))
+    except ValueError as exc:
+        logger.error("Outils externes illisibles pour la conversation {} : {}", conversation_id, exc)
+        raise ErreurPersistance(
+            "Outils externes illisibles en base.",
+            remediation="Redéclarer les outils externes de cette conversation.",
+            details={"conversation_id": conversation_id, "cause": str(exc)},
+        ) from exc
+
+
+def ecrire_outils_externes(conversation_id: str, delegues: list[str], definitions: list[dict[str, Any]]) -> None:
+    """Remplace en bloc les outils délégués et définitions externes de la conversation."""
+    exiger_conversation(conversation_id)
+    document = json.dumps({"delegues": delegues, "definitions": definitions}, ensure_ascii=False)
+    execute(
+        "INSERT INTO chat_outils_externes (conversation_id, document, maj_le) VALUES (?, ?, ?)"
+        " ON CONFLICT(conversation_id) DO UPDATE SET document = excluded.document, maj_le = excluded.maj_le",
+        (conversation_id, document, maintenant()),
+    )
 
 
 _SELECT_COMPACTIONS = (

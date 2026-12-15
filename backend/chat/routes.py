@@ -54,6 +54,7 @@ from backend.core import EchoHubError
 from backend.projets import LiaisonProjet, chemin_projet
 from backend.chat.routes_effacements import routeur as _routeur_effacements
 from backend.chat.routes_profils import routeur as _routeur_profils
+from backend.chat.routes_externes import routeur as _routeur_externes
 
 PREFIXE = "/chat"
 
@@ -437,3 +438,4 @@ async def mesurer_contexte(conversation_id: str) -> dict[str, object]:
 
 routeur.include_router(_routeur_effacements)
 routeur.include_router(_routeur_profils)
+routeur.include_router(_routeur_externes)

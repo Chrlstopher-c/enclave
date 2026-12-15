@@ -70,17 +70,28 @@ def definitions_moteur(conversation_id: str | None) -> list[dict[str, Any]]:
             for d in configuration(conversation_id).definitions]
 
 
-async def suspendre(conversation_id: str, appel_id: str, outil: str, nom_public: str,
-                    arguments: Any) -> tuple[str, bool]:
-    """Ouvre l'appel et attend le résultat posté. Rend (texte, succès) ; l'annulation le rend en échec."""
-    cle = (conversation_id, appel_id)
-    futur = asyncio.get_running_loop().create_future()
-    _ouverts[cle] = _Ouvert(outil, nom_public, arguments, futur)
+def ouvrir(conversation_id: str, appel_id: str, outil: str, nom_public: str,
+           arguments: Any) -> asyncio.Future[tuple[str, bool]]:
+    """Enregistre l'appel AVANT que son événement parte : un résultat posté aussitôt ne peut pas manquer l'appel."""
+    futur: asyncio.Future[tuple[str, bool]] = asyncio.get_running_loop().create_future()
+    _ouverts[(conversation_id, appel_id)] = _Ouvert(outil, nom_public, arguments, futur)
     logger.info("Appel externe {} ouvert sur {}", nom_public, conversation_id)
+    return futur
+
+
+async def attendre(conversation_id: str, appel_id: str, futur: asyncio.Future[tuple[str, bool]]) -> tuple[str, bool]:
+    """Attend le résultat d'un appel ouvert. Rend (texte, succès) ; l'annulation le rend en échec."""
     try:
         return await futur
     finally:
-        _ouverts.pop(cle, None)
+        _ouverts.pop((conversation_id, appel_id), None)
+
+
+async def suspendre(conversation_id: str, appel_id: str, outil: str, nom_public: str,
+                    arguments: Any) -> tuple[str, bool]:
+    """Ouvre l'appel et attend le résultat posté. Rend (texte, succès) ; l'annulation le rend en échec."""
+    futur = ouvrir(conversation_id, appel_id, outil, nom_public, arguments)
+    return await attendre(conversation_id, appel_id, futur)
 
 
 def resoudre(conversation_id: str, appel_id: str, etat: str, sortie: str) -> None:

@@ -11,14 +11,15 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
-from backend.inference import boucle_texte, budget_reflexion, voix
+from backend.inference import boucle_texte, budget_reflexion, externes, voix
+from backend.inference.activite import Ecriture
 from backend.inference.appels import appels_demandes, appels_natifs, ecriture_anticipee, jouer_appels
 from backend.inference.compaction_boucle import compacter_si_besoin, demarrer
 from backend.inference.diffusion import diffuser_sans_outils, diffuser_tour
 from backend.inference.engines_adapters import superviseur
 from backend.inference.engines_adapters.contrat import MessageChat, OptionsGeneration
 from backend.inference.entree import modele_servi, socle_outils_json, taches
-from backend.inference.harnais import DEFAUT, EtatBoucle, budget_epuise
+from backend.inference.harnais import DEFAUT, OUTILS_ECRITURE, EtatBoucle, budget_epuise
 from backend.inference.harnais_outils import BALISE_FIN_ETAPE, _sans_appels_outils, reflexion_passee_du_modele
 from backend.inference.hygiene_historique import pour_le_modele
 from backend.inference.relances import consigne_de_relance, rearmer, relancer, retirer_relances
@@ -91,10 +92,17 @@ def _nouvel_etat(messages: list[MessageChat], outils: list[dict[str, Any]], cont
     projet = contexte.projet is not None
     return EtatBoucle(
         harnais=DEFAUT, outils_declares=outils or None, mode_projet=projet,
-        pre_remplissage_permis=_moteur_pre_remplit(), ecrire_tot=ecriture_anticipee(contexte),
+        pre_remplissage_permis=_moteur_pre_remplit(), ecrire_tot=_ecriture_anticipee_si_locale(contexte),
         compaction=demarrer(messages, projet=projet, socle_outils=socle_outils_json(
             contexte.hybride, contexte.conversation_id) if outils else ""),
     )
+
+
+def _ecriture_anticipee_si_locale(contexte: ContexteExecution) -> Ecriture | None:
+    """Pas d'écriture anticipée si un outil d'écriture est confié à Noctis : EchoHub n'écrit jamais ses fichiers."""
+    if any(externes.est_externe(contexte.conversation_id, nom) for nom in OUTILS_ECRITURE):
+        return None
+    return ecriture_anticipee(contexte)
 
 
 def _moteur_pre_remplit() -> bool:

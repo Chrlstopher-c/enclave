@@ -35,6 +35,7 @@ from backend.chat.modeles import (
     DemandeGeneration,
     DemandeRejeu,
     EvenementActivite,
+    EvenementAppelExterne,
     EvenementCompaction,
     EvenementDebut,
     EvenementErreur,
@@ -48,6 +49,7 @@ from backend.chat.modeles import (
 )
 from backend.chat.port_inference import (
     ActiviteGeneration,
+    AppelExterneGeneration,
     FragmentTexte,
     MessageInference,
     ModeleTour,
@@ -345,6 +347,7 @@ def _construire_contexte(
     rechargement. La requête moteur, elle, reste le socle suivi des messages, exactement comme avant ; avec un
     préfixe stocké (`prefixe_modele`), elle ne porte que la suite, et le préfixe part à part.
     """
+    _charger_outils_externes(conversation_id)
     historique = _historique_branche(conversation_id, reglages, ancre)
     entete = _socle_outils(reglages)
     # Un message vide fait échouer la tokenisation de plusieurs gabarits de chat ; un message
@@ -379,6 +382,14 @@ def _construire_contexte(
     return _ContexteConstruit(entete=entete, ancres=ancres, messages=messages,
                               outils_actifs=outils_de_generation(reglages), projet=reglages.projet,
                               hybride=reglages.hybride, confinee=reglages.confinee, precedent=precedent)
+
+
+def _charger_outils_externes(conversation_id: str) -> None:
+    """Le registre en mémoire reprend ce que la base a persisté : il survit ainsi à un redémarrage."""
+    from backend.inference import externes  # import local : `inference` dépend de `chat` par ce paquet
+
+    document = depot.lire_outils_externes(conversation_id)
+    externes.definir(conversation_id, document["delegues"], document["definitions"])
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:
@@ -471,6 +482,8 @@ async def _produire(
         async for sortie in _fragments(preparation, etat):
             if isinstance(sortie, ActiviteGeneration):
                 await file.put(EvenementActivite(activite=sortie.activite))
+            elif isinstance(sortie, AppelExterneGeneration):
+                await file.put(EvenementAppelExterne.model_validate(sortie.appel))
             else:
                 await file.put(EvenementFragment(texte=sortie))
     except EchoHubError as exc:
@@ -613,7 +626,7 @@ def _evenement_fin(preparation: PreparationGeneration, etat: _EtatFlux) -> Evene
 
 async def _fragments(
     preparation: PreparationGeneration, etat: _EtatFlux
-) -> AsyncIterator[str | ActiviteGeneration]:
+) -> AsyncIterator[str | ActiviteGeneration | AppelExterneGeneration]:
     """Boucle de lecture du moteur : bornée en itérations et en inactivité, annulable à chaque tour."""
     moteur = port_inference.obtenir_moteur()
     # `max_tokens` à `None` signifie « pas de plafond demandé » : la boucle reste bornée par le
@@ -635,7 +648,7 @@ async def _fragments(
                 break
             if element is None:
                 break
-            if isinstance(element, ActiviteGeneration):
+            if isinstance(element, (ActiviteGeneration, AppelExterneGeneration)):
                 yield element  # ne compte pas dans le plafond de fragments : ce n'est pas du texte
                 continue
             etat.fragments += 1

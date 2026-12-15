@@ -10,7 +10,7 @@ import pytest
 
 from backend import outils
 from backend.chat import annulation
-from backend.inference import externes
+from backend.inference import boucle, externes
 from backend.inference.appels import executer_appels
 from backend.inference.engines_adapters.contrat import MessageChat
 from backend.inference.harnais import DEFAUT, EtatBoucle
@@ -135,3 +135,10 @@ def test_definition_externe_publiee_apres_les_outils_internes_dans_un_ordre_stab
     assert len(premier) == len(base) + 2
     assert [f["function"]["name"] for f in premier[-2:]] == ["outil_noctis", "autre_outil"]
     assert premier == second
+
+
+def test_pas_d_ecriture_anticipee_quand_un_outil_d_ecriture_est_confie_a_noctis(tmp_path: Path) -> None:
+    contexte = ContexteExecution(conversation_id=CONVERSATION, racine_bac=tmp_path)
+    assert boucle._ecriture_anticipee_si_locale(contexte) is not None
+    externes.definir(CONVERSATION, delegues=["ecrire_fichier"], definitions=[])
+    assert boucle._ecriture_anticipee_si_locale(contexte) is None
