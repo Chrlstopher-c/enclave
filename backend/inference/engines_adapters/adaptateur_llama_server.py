@@ -407,7 +407,10 @@ async def _lire_flux(
             return
         if delta.lecture is not None:
             yield MorceauGeneration(type="progression", details={"jetons": 0, "lecture": delta.lecture}), None
-            continue
+            # Le serveur colle `prompt_progress` au premier événement de contenu : c'est là que se trouve le
+            # `<think>` d'ouverture. L'écarter faisait lire la réflexion comme une réponse (2026-12-15).
+            if not delta.contenu and not delta.fragments:
+                continue
         appels.ajouter(delta.fragments)
         if delta.contenu:
             emis += 1
