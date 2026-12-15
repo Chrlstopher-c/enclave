@@ -140,9 +140,7 @@ def _prompt_reel(prompt_conversation: str, modele: str, actifs: Sequence[str] | 
     maison = _bloc_maison(True, projet, CONTEXTE_RECU_PAR_DEFAUT)
     if vision:
         maison = f"{maison}\n\n{BLOC_VISION}"
-    from backend.chat import depot
-
-    environnement = depot.lire_outils_externes(conversation_id).get("environnement")
+    environnement = externes.configuration(conversation_id).environnement
     return construire_reel(noms, modele, maison, _dossier_reel(projet), prompt_conversation,
                            environnement=environnement)
 

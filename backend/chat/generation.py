@@ -389,7 +389,7 @@ def _charger_outils_externes(conversation_id: str) -> None:
     from backend.inference import externes  # import local : `inference` dépend de `chat` par ce paquet
 
     document = depot.lire_outils_externes(conversation_id)
-    externes.definir(conversation_id, document["delegues"], document["definitions"])
+    externes.definir(conversation_id, document["delegues"], document["definitions"], document.get("environnement"))
 
 
 def contexte_de_branche(conversation_id: str, feuille: str | None) -> _ContexteConstruit:

@@ -112,6 +112,22 @@ def test_le_socle_envoye_est_reel_avec_outils_externes_et_atelier_sans(tmp_path:
     assert decrit_atelier["lire_fichier"] != DESCRIPTIONS["lire_fichier"]
 
 
+def test_l_environnement_declare_par_noctis_atteint_le_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.inference import externes
+    from backend.outils import prompt_systeme
+
+    monkeypatch.setenv("ECHOHUB_AGENT_DIR", str(tmp_path / "agent"))
+    reset_settings_cache()
+    externes.definir("c-env", ["lire_fichier"], [], {"dossier": "/mnt/projects/essai-hote", "git": "branche main, propre"})
+    try:
+        reel = prompt_systeme("", "qwen-test", None, None, False, False, "c-env")
+    finally:
+        reset_settings_cache()
+    environnement = reel.split(FRONTIERE)[1]
+    assert "/mnt/projects/essai-hote" in environnement and "branche main, propre" in environnement
+    assert "/data/" not in environnement
+
+
 def test_les_skills_du_mode_reel_suivent_l_usage_recent_et_le_budget(tmp_path: Path,
                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ECHOHUB_AGENT_DIR", str(tmp_path / "agent"))

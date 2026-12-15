@@ -38,6 +38,7 @@ class Configuration:
 
     delegues: frozenset[str] = field(default_factory=frozenset)
     definitions: list[dict[str, Any]] = field(default_factory=list)
+    environnement: dict[str, str] | None = None
 
 
 _ouverts: dict[tuple[str, str], _Ouvert] = {}
@@ -45,9 +46,11 @@ _resolus: set[tuple[str, str]] = set()
 _configurations: dict[str, Configuration] = {}
 
 
-def definir(conversation_id: str, delegues: list[str], definitions: list[dict[str, Any]]) -> None:
+def definir(conversation_id: str, delegues: list[str], definitions: list[dict[str, Any]],
+            environnement: dict[str, str] | None = None) -> None:
     """Pose la configuration des outils externes d'une conversation. Remplacée en bloc, ordre conservé."""
-    _configurations[conversation_id] = Configuration(delegues=frozenset(delegues), definitions=list(definitions))
+    _configurations[conversation_id] = Configuration(delegues=frozenset(delegues), definitions=list(definitions),
+                                                     environnement=environnement)
 
 
 def configuration(conversation_id: str) -> Configuration:

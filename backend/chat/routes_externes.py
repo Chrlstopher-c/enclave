@@ -69,7 +69,7 @@ async def definir_outils_externes(conversation_id: str, corps: OutilsExternes) -
     definitions = [d.model_dump() for d in corps.definitions]
     environnement = corps.environnement.model_dump() if corps.environnement is not None else None
     depot.ecrire_outils_externes(conversation_id, corps.delegues, definitions, environnement)
-    externes.definir(conversation_id, corps.delegues, definitions)
+    externes.definir(conversation_id, corps.delegues, definitions, environnement)
     return _vue(conversation_id)
 
 
