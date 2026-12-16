@@ -28,7 +28,7 @@ shell does not see it.
 # Ajouté le 2026-12-15 (session « Salut », 41 lectures par fenêtres d'un results.json, tour fini sans réponse).
 _CONSIGNES_DE_TRAVAIL = """WORKING RULES:
 - A large data file (JSON, CSV, logs: hundreds of lines) is queried, never read in windows: use `jq` or
-  `run_python` for counts, filters and a few records. `lire_fichier` on it returns a structure preview.
+  `python3 -c` (via `executer_commande`) for counts, filters and a few records. `lire_fichier` on it returns a structure preview.
 - If a request is ambiguous about a machine or a target (« ping the laptop »), ask ONE question before exploring the
   network or installing anything.
 - The current project is the folder of this conversation. Memories about other projects are not the current

@@ -64,6 +64,9 @@ _REFLEXES: dict[str, str] = {
     "python": "executer_python", "execute_python": "executer_python",
     "todowrite": "suivre_taches", "update_plan": "suivre_taches", "todo": "suivre_taches",
     "fetch": "recuperer_page", "webfetch": "recuperer_page", "present_file": "presenter_fichier",
+    "display_file": "presenter_fichier", "send_file": "presenter_fichier", "attach_file": "presenter_fichier",
+    "show_image": "presenter_fichier", "view_image": "presenter_fichier", "display_image": "presenter_fichier",
+    "show_video": "presenter_fichier", "present_image": "presenter_fichier", "share_file": "presenter_fichier",
     "websearch": "recherche_web", "search_web": "recherche_web",
 }
 

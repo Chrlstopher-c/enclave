@@ -99,6 +99,10 @@ _GROUPES: dict[str, str] = {
 # Délégation : déclarée seulement en mode hybride (paramètre `hybride` des fonctions ci-dessous).
 _EXIGE_HYBRIDE = frozenset({"confier_a_haiku", "deleguer_code"})
 
+# Outils du mode atelier (conteneur Docker, MCP d'EchoHub) : absents d'une session réelle, où Noctis exécute sur la
+# tour (`executer_commande`, `browser`) ; `chercher_outil` ne révèle que la délégation, elle aussi hors session réelle.
+_ATELIER_SEUL = frozenset({"executer_python", "executer_blender", "mcp_outils", "mcp_appeler", "chercher_outil"})
+
 
 def groupes_complets() -> bool:
     """Tout outil enregistré a-t-il un groupe ? Faux signale un oubli, jamais un cas normal."""
@@ -142,15 +146,18 @@ def descriptions(actifs: Sequence[str] | None = None, *, hybride: bool = False,
     """
     retenus = None if actifs is None else set(actifs)
     revelés = differes.devoiles(conversation_id)
+    reelle = session_reelle(conversation_id)
     sortie: list[DescriptionOutil] = []
     for nom, outil in _OUTILS.items():
+        if reelle and nom in _ATELIER_SEUL:
+            continue
         if retenus is not None and nom not in retenus:
             continue
         if nom in differes.DIFFERES and nom not in revelés:
             continue
         if _utilisable(nom, hybride):
             sortie.append(outil.description)
-    return descriptions_reel.appliquer(sortie) if session_reelle(conversation_id) else sortie
+    return descriptions_reel.appliquer(sortie) if reelle else sortie
 
 
 def session_reelle(conversation_id: str | None) -> bool:
@@ -249,6 +256,12 @@ def _hors_selection(nom: str, contexte: ContexteExecution) -> bool:
     return nom not in actifs and PUBLIC.get(nom, nom) not in actifs
 
 
+def _noms_declares(conversation_id: str | None) -> list[str]:
+    """Noms publics des outils réellement déclarés au modèle pour cette conversation (liste de l'erreur d'outil inconnu)."""
+    noms = [PUBLIC.get(t["function"]["name"], t["function"]["name"]) for t in format_moteur(conversation_id=conversation_id)]
+    return noms or ["none"]
+
+
 async def executer(nom: str, arguments_bruts: object, contexte: ContexteExecution) -> ResultatOutil:
     """Exécute l'outil demandé. Ne lève jamais : un échec est un résultat rendu au modèle.
 
@@ -260,8 +273,10 @@ async def executer(nom: str, arguments_bruts: object, contexte: ContexteExecutio
         return ResultatOutil(nom=nom, succes=False, arguments=arguments,
                              texte=f"Tool {nom} is not available in this session; use the listed tools.")
     outil = _OUTILS.get(nom)
+    if outil is not None and nom in _ATELIER_SEUL and session_reelle(contexte.conversation_id):
+        outil = None  # outil du mode atelier : absent de cette session, traité comme inconnu
     if outil is None:
-        connus = ", ".join(PUBLIC.get(n, n) for n in sorted(_OUTILS)) or "none"
+        connus = ", ".join(_noms_declares(contexte.conversation_id))
         logger.warning("Outil inconnu demandé par le modèle : {}", nom)
         return ResultatOutil(
             nom=nom, succes=False, arguments=arguments,

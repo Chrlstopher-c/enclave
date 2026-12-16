@@ -47,8 +47,8 @@ DESCRIPTIONS: dict[str, str] = {
         '"command": "uvicorn app:app"}'
     ),
     "presenter_fichier": (
-        'Shows a file as a card; `file_id` only from a tool result. '
-        'Example: show_file {"file_id": "<id returned by a tool>"}'
+        'Shows an image, video, PDF or HTML file in the conversation, or a web link. `file_id` = its path in the '
+        'project folder or under /tmp; `url` = a link. Example: show_file {"file_id": "out/plot.png"}'
     ),
 }
 
