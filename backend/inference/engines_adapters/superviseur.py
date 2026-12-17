@@ -152,7 +152,26 @@ class SuperviseurInference:
     # ------------------------------------------------------------------ état
 
     def statut(self) -> StatutInference:
+        if self._statut.etat is EtatChargement.PRET and isinstance(self._actif, AdaptateurLlamaServer):
+            code = self._actif.code_arret_inattendu()
+            if code is not None:
+                self._statut_moteur_mort(code)
         return self._statut
+
+    def _statut_moteur_mort(self, code: int) -> None:
+        """Le llama-server servi est mort seul : le modèle n'est plus chargé, l'état passe en échec."""
+        precedent = self._statut
+        self._actif = None
+        self._statut = StatutInference(
+            etat=EtatChargement.ECHOUE,
+            moteur=precedent.moteur,
+            modele=precedent.modele,
+            plan=precedent.plan,
+            cause=CauseEchec.INDETERMINEE,
+            message=f"llama-server arrêté (code {code})",
+            remediation="Recharger le modèle.",
+            session_journal=precedent.session_journal,
+        )
 
     def journal(self, limite: int = 10) -> list[SessionChargement]:
         return journal_chargement.sessions(limite)

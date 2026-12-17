@@ -184,6 +184,23 @@ class AdaptateurLlamaServer(AdaptateurMoteur):
         if self._processus is not None:
             serveur.arreter(self._processus)
             logger.info("llama-server déchargé")
+        self._oublier_processus()
+
+    def code_arret_inattendu(self) -> int | None:
+        """Code de sortie si llama-server est mort sans décharge demandée (OOM noyau, SIGKILL), sinon None.
+
+        `poll()` récolte le processus : plus de zombie. Le modèle est alors considéré déchargé.
+        """
+        if self._processus is None:
+            return None
+        code = self._processus.poll()
+        if code is None:
+            return None
+        logger.error("llama-server arrêté sans décharge demandée (code {})", code)
+        self._oublier_processus()
+        return code
+
+    def _oublier_processus(self) -> None:
         self._processus = None
         self._etat = None
         if self._journal is not None:
