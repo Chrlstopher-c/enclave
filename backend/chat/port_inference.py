@@ -164,7 +164,20 @@ class AppelExterneGeneration(BaseModel):
     appel: dict[str, Any]
 
 
-ElementFlux = FragmentTexte | StatistiquesGeneration | ActiviteGeneration | ModeleTour | AppelExterneGeneration
+class ImagesGeneration(BaseModel):
+    """Images produites par un outil pendant le tour, en pièces `{nom, mime, base64}` : relayées au flux, jamais persistées.
+
+    Les octets sont ceux de `inference` (images de 3 Mo au plus) ; `chat` ne les interprète pas.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    images: list[dict[str, str]]
+
+
+ElementFlux = (
+    FragmentTexte | StatistiquesGeneration | ActiviteGeneration | ModeleTour | AppelExterneGeneration | ImagesGeneration
+)
 
 
 @runtime_checkable

@@ -411,9 +411,19 @@ class EvenementAppelExterne(BaseModel):
     arguments: dict[str, Any]
 
 
+class EvenementImages(BaseModel):
+    """Images produites par un outil pendant le tour : part juste après le résultat texte de cet outil.
+
+    Pièces `{nom, mime, base64}` (3 Mo au plus) ; Noctis les range dans la session comme images d'outil.
+    """
+
+    type: Literal["images"] = "images"
+    images: list[dict[str, str]]
+
+
 EvenementFlux = (
     EvenementDebut | EvenementFragment | EvenementCompaction | EvenementFin | EvenementErreur
-    | EvenementActivite | EvenementCommande | EvenementAppelExterne
+    | EvenementActivite | EvenementCommande | EvenementAppelExterne | EvenementImages
 )
 
 

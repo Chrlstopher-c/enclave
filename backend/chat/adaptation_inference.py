@@ -26,6 +26,7 @@ from backend.chat.port_inference import (
     AppelExterneGeneration,
     ElementFlux,
     FragmentTexte,
+    ImagesGeneration,
     MessageInference,
     ModeleTour,
     MoteurGeneration,
@@ -86,7 +87,7 @@ def normaliser_element(element: object) -> ElementFlux | None:
     et écarté plutôt que transformé en texte approximatif.
     """
     if isinstance(element, (FragmentTexte, StatistiquesGeneration, ActiviteGeneration, ModeleTour,
-                            AppelExterneGeneration)):
+                            AppelExterneGeneration, ImagesGeneration)):
         return element
     if isinstance(element, str):
         return FragmentTexte(texte=element)
@@ -127,6 +128,9 @@ def _normaliser_dictionnaire(element: dict[str, object]) -> ElementFlux | None:
     appel = element.get("appel_externe")
     if isinstance(appel, dict):
         return AppelExterneGeneration(appel=appel)
+    images = element.get("images")
+    if isinstance(images, list):
+        return ImagesGeneration(images=images)
     modele = element.get("modele_tour")
     if isinstance(modele, list):
         return ModeleTour(messages=modele)

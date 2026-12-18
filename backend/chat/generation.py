@@ -42,6 +42,7 @@ from backend.chat.modeles import (
     EvenementFin,
     EvenementFlux,
     EvenementFragment,
+    EvenementImages,
     InfoCompaction,
     MessageChat,
     ParametresEchantillonnage,
@@ -51,6 +52,7 @@ from backend.chat.port_inference import (
     ActiviteGeneration,
     AppelExterneGeneration,
     FragmentTexte,
+    ImagesGeneration,
     MessageInference,
     ModeleTour,
     PieceJointe,
@@ -491,6 +493,8 @@ async def _produire(
                 await file.put(EvenementActivite(activite=sortie.activite))
             elif isinstance(sortie, AppelExterneGeneration):
                 await file.put(EvenementAppelExterne.model_validate(sortie.appel))
+            elif isinstance(sortie, ImagesGeneration):
+                await file.put(EvenementImages(images=sortie.images))
             else:
                 await file.put(EvenementFragment(texte=sortie))
     except EchoHubError as exc:
@@ -633,7 +637,7 @@ def _evenement_fin(preparation: PreparationGeneration, etat: _EtatFlux) -> Evene
 
 async def _fragments(
     preparation: PreparationGeneration, etat: _EtatFlux
-) -> AsyncIterator[str | ActiviteGeneration | AppelExterneGeneration]:
+) -> AsyncIterator[str | ActiviteGeneration | AppelExterneGeneration | ImagesGeneration]:
     """Boucle de lecture du moteur : bornée en itérations et en inactivité, annulable à chaque tour."""
     moteur = port_inference.obtenir_moteur()
     # `max_tokens` à `None` signifie « pas de plafond demandé » : la boucle reste bornée par le
@@ -655,7 +659,7 @@ async def _fragments(
                 break
             if element is None:
                 break
-            if isinstance(element, (ActiviteGeneration, AppelExterneGeneration)):
+            if isinstance(element, (ActiviteGeneration, AppelExterneGeneration, ImagesGeneration)):
                 yield element  # ne compte pas dans le plafond de fragments : ce n'est pas du texte
                 continue
             etat.fragments += 1

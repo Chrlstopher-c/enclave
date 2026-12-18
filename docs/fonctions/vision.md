@@ -26,10 +26,11 @@ projecteur de vision (`mmproj*.gguf`, posé à côté des poids) est chargé sur
 - **Taille** : seules les images de 3 Mo au plus (`TAILLE_IMAGE_MAX`) partent au modèle et au fil ; une plus grosse est
   journalisée et laissée de côté. Sans projecteur, le modèle ne reçoit qu'une ligne factuelle (repli de `messages_pour_moteur`).
 - **Fil de Noctis** : `executer_appels` rend, sur l'événement de résultat, la clé `images` (pièces `{nom, mime, base64}`,
-  `images_pour_fil`) ; `jouer_appels` la relaie. Côté Noctis, `imagesOutil` (`poste/session/local/images-locales.ts`) les
-  range en `image` `origine: 'outil'`. Maillon absent : `inference/moteur.py`, `chat/adaptation_inference.py`,
-  `chat/modeles.py` et `chat/generation.py` ne transmettent pas encore la clé `images` ; tant qu'ils ne le font pas, le fil
-  ne reçoit rien.
+  `images_pour_fil`) ; `jouer_appels` la relaie, `MoteurChat._flux` (`inference/moteur.py`) la garde, puis
+  `ImagesGeneration` (`chat/port_inference.py`, normalisé par `chat/adaptation_inference.py`) devient la trame SSE
+  `event: images` (`EvenementImages`, `chat/modeles.py`), émise juste après le fragment qui porte le résultat texte.
+  Côté Noctis, la trame `images` est rangée par `imagesOutil` (`poste/session/local/images-locales.ts`) en `image`
+  `origine: 'outil'`, juste après le `resultat_outil`.
 - Le navigateur MCP (`echohub-navigateur`) tourne avec `--image-responses allow` : la capture revient dans `mcp_appeler`.
 - **Conscience** : `EtatMoteur.vision` ne vaut `True` que si le projecteur est chargé. Alors seulement, le prompt système
   reçoit `BLOC_VISION` (`outils/__init__.py`, `avec_bloc_vision`) ; `chat/generation.py` lit ce drapeau.
@@ -39,7 +40,6 @@ projecteur de vision (`mmproj*.gguf`, posé à côté des poids) est chargé sur
 
 **Limites connues**
 
-- Les images d'outil ne vont au fil que si la chaîne `chat/` relaie la clé `images` (voir ci-dessus).
 - En mode projet, le balayage du bac est désactivé : une image produite par `executer_python`, `executer_commande` ou
   `blender` n'est pas rendue au modèle. `show_file` et les captures MCP le sont.
 - Les captures MCP d'un projet sont écrites dans le dossier du projet (`captures-mcp/`).
