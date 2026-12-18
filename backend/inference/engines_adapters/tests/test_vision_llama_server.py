@@ -94,7 +94,7 @@ def test_plan_eprouve_execute_avec_un_cache_moins_grand_mais_stocke_intact(tmp_p
 
     execute = _avec_reserve_vision(plan)
 
-    assert execute.moe_cache_mib == 6800 - 4770
+    assert execute.moe_cache_mib == 6800 - 513
     assert plan.moe_cache_mib == 6800
 
 
@@ -105,3 +105,11 @@ def test_plafond_image_impose_au_lancement() -> None:
     arguments = _arguments_projecteur(Path("/m/mmproj.gguf"))
     assert arguments[arguments.index("--image-max-tokens") + 1] == str(IMAGE_MAX_TOKENS)
     assert _arguments_projecteur(None) == []
+
+
+def test_plan_eprouve_perd_la_vram_qui_manque_depuis_son_epreuve(tmp_path: Path) -> None:
+    plan = _plan().model_copy(update={"chemin_modele": str(tmp_path / "qwen4.gguf"), "moe_cache_mib": 6800})
+    mio = 1024 * 1024
+
+    assert _avec_reserve_vision(plan, libre=5000 * mio, epreuve=8000 * mio).moe_cache_mib == 3800
+    assert _avec_reserve_vision(plan, libre=9000 * mio, epreuve=8000 * mio).moe_cache_mib == 6800

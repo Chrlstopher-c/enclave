@@ -90,16 +90,34 @@ class StatutInference(BaseModel):
 VARIABLE_CHEMIN_LLAMA = "ECHOHUB_CHEMIN_LLAMA"
 
 
-def _avec_reserve_vision(plan: PlanChargement) -> PlanChargement:
-    """Plan applicable : le cache d'experts d'un plan éprouvé tient compte du projecteur présent.
+def _avec_reserve_vision(plan: PlanChargement, libre: int | None = None, epreuve: int | None = None) -> PlanChargement:
+    """Plan applicable : le cache d'experts d'un plan éprouvé tient compte du projecteur présent
+    et de la VRAM libre du moment.
 
     Appliqué ICI, et non dans le plan retenu : `retenir` garde le plan d'origine, sinon le rechargement
-    soustrairait la réserve une seconde fois.
+    soustrairait la réserve une seconde fois. Le cache retenu valait pour la VRAM libre de son épreuve ;
+    il perd ce qui manque aujourd'hui (18/12 : 6800 Mio rejoués avec 3,4 Gio de moins → CUDA out of
+    memory au premier message). Sans mesure à l'épreuve, on suppose la carte entière libre (prudent).
     """
     if plan.moe_cache_mib is None:
         return plan
     cache = moe_cache_ajuste(plan.moe_cache_mib, octets_projecteur(Path(plan.chemin_modele).parent))
+    if libre is not None and epreuve is not None and cache is not None:
+        manque_mib = max(0, epreuve - libre) // (1024 * 1024)
+        if manque_mib:
+            logger.info("Cache d'experts réduit de {} Mio : VRAM libre moindre qu'à l'épreuve", manque_mib)
+        cache = max(1, cache - manque_mib)
     return plan.model_copy(update={"moe_cache_mib": cache})
+
+
+def _vram_libre_et_epreuve(plan: PlanChargement) -> tuple[int | None, int | None]:
+    """VRAM libre maintenant, et celle pour laquelle le cache retenu a tenu (carte entière si inconnue)."""
+    from backend.inference.plans_eprouves import vram_libre_epreuve
+
+    vram = lire_vram()
+    if vram is None:
+        return None, None
+    return vram.libre_octets, vram_libre_epreuve(plan.nom_affiche) or vram.total_octets
 
 
 def _adaptateur_llama_cpp() -> AdaptateurMoteur:
@@ -208,9 +226,11 @@ class SuperviseurInference:
             async with self._verrou:
                 await self._liberer(session)
                 adaptateur = self._adaptateurs[plan.moteur]
-                etat_moteur = await adaptateur.charger(_avec_reserve_vision(plan), session)
+                libre, epreuve = _vram_libre_et_epreuve(plan)
+                etat_moteur = await adaptateur.charger(_avec_reserve_vision(plan, libre, epreuve), session)
                 self._actif = adaptateur
-            self._conclure_succes(plan, session, etat_moteur, time.perf_counter() - debut)
+            self._conclure_succes(plan, session, etat_moteur, time.perf_counter() - debut,
+                                  max(libre, epreuve) if libre is not None and epreuve is not None else libre)
         except asyncio.CancelledError:
             # `adaptateur.charger()` peut avoir déjà lancé un sous-processus (llama-server) quand
             # l'annulation frappe pendant l'attente de sa santé : l'exception traverse `_demarrer`
@@ -234,11 +254,12 @@ class SuperviseurInference:
         session: SessionChargement,
         etat_moteur: EtatMoteur,
         duree: float,
+        vram_libre_octets: int | None = None,
     ) -> None:
         journal_chargement.cloturer(session, EtatChargement.PRET, duree_s=round(duree, 2))
         from backend.inference.plans_eprouves import retenir
 
-        retenir(plan)
+        retenir(plan, vram_libre_octets)
         self._statut = StatutInference(
             etat=EtatChargement.PRET,
             moteur=plan.moteur,

@@ -34,10 +34,17 @@ def _tous() -> dict[str, Any]:
     return contenu if isinstance(contenu, dict) else {}
 
 
-def retenir(plan: PlanChargement) -> None:
-    """Enregistre le plan d'un chargement réussi ; ne casse jamais le chargement s'il échoue."""
+CLE_VRAM_LIBRE = "vram_libre_octets_epreuve"
+
+
+def retenir(plan: PlanChargement, vram_libre_octets: int | None = None) -> None:
+    """Enregistre le plan d'un chargement réussi ; ne casse jamais le chargement s'il échoue.
+
+    `vram_libre_octets` = VRAM libre juste avant ce chargement : le cache d'experts n'est valable que
+    pour elle (18/12 : rejoué avec 3,4 Gio de moins, CUDA out of memory au premier message).
+    """
     plans = _tous()
-    plans[plan.nom_affiche] = plan.model_dump(mode="json")
+    plans[plan.nom_affiche] = {**plan.model_dump(mode="json"), CLE_VRAM_LIBRE: vram_libre_octets}
     try:
         _fichier().write_text(json.dumps(plans, indent=1, ensure_ascii=False), encoding="utf-8")
     except OSError as exc:
@@ -54,6 +61,12 @@ def lire(identifiant: str) -> PlanChargement | None:
     except ValueError as exc:
         logger.warning("Plan éprouvé de {} invalide : {}", identifiant, exc)
         return None
+
+
+def vram_libre_epreuve(identifiant: str) -> int | None:
+    """VRAM libre mesurée quand le plan a tenu, ou `None` (plan retenu avant la mesure)."""
+    valeur = _tous().get(identifiant, {}).get(CLE_VRAM_LIBRE)
+    return valeur if isinstance(valeur, int) else None
 
 
 def tous() -> dict[str, PlanChargement]:
