@@ -6,6 +6,7 @@ tous les résultats du tour, en voix `[harness]`, jamais dans un résultat.
 
 from __future__ import annotations
 
+import base64
 import json
 import mimetypes
 import uuid
@@ -32,6 +33,8 @@ from backend.inference.harnais_outils import (
 from backend.outils.noms_publics import PUBLIC
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from backend.outils.contrat import ContexteExecution
 
 
@@ -105,6 +108,8 @@ async def jouer_appels(
             yield {"activite": etape["activite"]}
         if "appel_externe" in etape:
             yield {"appel_externe": etape["appel_externe"]}
+        if etape.get("images"):
+            yield {"images": etape["images"]}
         if etape.get("succes"):
             etat.aboutis += 1
         if etape.get("nom") == "suivre_taches" and etape.get("succes"):
@@ -156,11 +161,45 @@ async def executer_appels(
             notes.append(note)
         etat.dernier_succes = succes
         rendu = anti_boucle.renvoi_resultat(etat.repetition, nom, texte)
-        yield {"texte": bloc_sortie(texte, succes), "succes": succes, "nom": nom}
+        yield {"texte": bloc_sortie(texte, succes), "succes": succes, "nom": nom,
+               "images": images_pour_fil(contexte)}
         # Rôle `tool`, contenu nu : le gabarit l'enveloppe dans `<tool_response>`.
         messages.append(MessageChat(role="tool", content=rendu, tool_call_id=_id_appel(etat, rang)))
         messages.extend(images_du_tour(contexte, nom))
     messages.extend(voix.message(note) for note in notes)
+
+
+# Même limite que les images jointes par Chris (3 Mo) : le fil de Noctis et le modèle ne prennent pas plus grand.
+TAILLE_IMAGE_MAX = 3_000_000
+
+
+def images_retenues(contexte: ContexteExecution) -> list[Path]:
+    """Images produites par l'appel en cours, celles de 3 Mo au plus."""
+    retenues: list[Path] = []
+    for chemin in contexte.images_produites:
+        try:
+            taille = chemin.stat().st_size
+        except OSError as exc:
+            logger.warning("Image produite illisible ({}) : {}", chemin.name, exc)
+            continue
+        if taille <= TAILLE_IMAGE_MAX:
+            retenues.append(chemin)
+        else:
+            logger.warning("Image produite trop grosse ({} octets), ni fil ni modèle : {}", taille, chemin.name)
+    return retenues
+
+
+def images_pour_fil(contexte: ContexteExecution) -> list[dict[str, str]]:
+    """Images de l'appel en pièces `{nom, mime, base64}` : le fil de Noctis les range comme celles de Chris."""
+    pieces: list[dict[str, str]] = []
+    for chemin in images_retenues(contexte):
+        try:
+            octets = chemin.read_bytes()
+        except OSError as exc:
+            logger.warning("Image produite non lue ({}) : {}", chemin.name, exc)
+            continue
+        pieces.append({"nom": chemin.name, "mime": _mime(chemin), "base64": base64.b64encode(octets).decode("ascii")})
+    return pieces
 
 
 def images_du_tour(contexte: ContexteExecution, nom: str) -> list[MessageChat]:
@@ -172,11 +211,14 @@ def images_du_tour(contexte: ContexteExecution, nom: str) -> list[MessageChat]:
     if not contexte.images_produites:
         return []
     parties: list[PartieContenu] = [PartieTexte(text=f"Image produite par l'outil {nom} :")]
-    for chemin in contexte.images_produites:
-        type_mime = mimetypes.guess_type(chemin.name)[0] or "image/png"
-        parties.append(PartieImageChemin(chemin=str(chemin), type_mime=type_mime, nom_affiche=chemin.name))
+    for chemin in images_retenues(contexte):
+        parties.append(PartieImageChemin(chemin=str(chemin), type_mime=_mime(chemin), nom_affiche=chemin.name))
     contexte.images_produites.clear()
-    return [MessageChat(role="user", content=parties)]
+    return [MessageChat(role="user", content=parties)] if len(parties) > 1 else []
+
+
+def _mime(chemin: Path) -> str:
+    return mimetypes.guess_type(chemin.name)[0] or "image/png"
 
 
 async def executer_un(nom: str, arguments: Any, contexte: ContexteExecution) -> tuple[str, bool]:
