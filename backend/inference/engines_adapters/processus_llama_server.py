@@ -42,8 +42,10 @@ import httpx
 import psutil
 from loguru import logger
 
+from backend.core.errors import MetadonneesIllisibles
 from backend.inference.engines_adapters.contrat import CauseEchec, PlanChargement
 from backend.inference.engines_adapters.diagnostic import Diagnostic, EchecChargement
+from backend.models.gguf_reader import lire_entete
 
 # Port distinct de celui de vLLM (8000 par défaut chez eux) et de l'API : trois serveurs peuvent
 # coexister sur cette machine, et un port partagé produirait un « address already in use » attribué
@@ -110,6 +112,30 @@ ARGUMENTS_REFLEXION = ("--reasoning-format", "none")
 # jetons. À 256, chaque requête en pose un en fin de prompt : seul le dernier tour est relu. Coût : l'état récurrent
 # (≈ 61 Mio sur le 35B) par point, 32 au plus, en mémoire hôte. Sans effet sur un modèle à attention pure.
 ARGUMENTS_POINTS_DE_REPRISE = ("--checkpoint-min-step", "256", "--ctx-checkpoints", "32")
+
+
+# Décodage spéculatif par la tête MTP du modèle (`{arch}.nextn_predict_layers`). Mesuré le 18/12/2026 sur Qwen 4
+# 35B-A3B, plan de production (cache d'experts 4217 Mio, vision) : médiane 34,9 → 49,1 tok/s en rédaction, 33,2 → 55,4
+# en recopie, +850 Mio de VRAM (docs/bancs/2026-12-18-mtp-qwen4.md). Deux jetons d'avance, pas trois : à 3 (défaut de
+# llama.cpp) la vérification réveille trop d'experts et le débit CHUTE de 12 à 27 %. Réservé à `qwen4exp`, seule
+# architecture mesurée ; une autre tête MTP non gérée par le binaire ferait échouer le chargement.
+ARGUMENTS_MTP = ("--spec-type", "draft-mtp", "--spec-draft-n-max", "2")
+ARCHITECTURES_MTP = frozenset({"qwen4exp"})
+
+
+def _arguments_mtp(chemin_modele: str) -> list[str]:
+    """Options MTP si le GGUF porte une tête MTP d'une architecture mesurée ; vide sinon ou s'il est illisible."""
+    if not Path(chemin_modele).is_file():
+        return []
+    try:
+        cles = lire_entete(chemin_modele, avec_tenseurs=False).cles
+    except MetadonneesIllisibles:
+        return []
+    architecture = cles.get("general.architecture")
+    tetes = cles.get(f"{architecture}.nextn_predict_layers")
+    if architecture in ARCHITECTURES_MTP and isinstance(tetes, int) and tetes > 0:
+        return list(ARGUMENTS_MTP)
+    return []
 
 
 def _motif_experts(blocs: list[int]) -> str:
@@ -183,6 +209,7 @@ def construire_commande(plan: PlanChargement, binaire: Path, projecteur: Path | 
     commande += ["--override-tensor", ",".join(deports)]
     commande += _arguments_cache_experts(plan)
     commande += _arguments_projecteur(projecteur)
+    commande += _arguments_mtp(plan.chemin_modele)
     if plan.type_kv_cache:
         commande += ["--cache-type-k", plan.type_kv_cache, "--cache-type-v", plan.type_kv_cache]
     if plan.flash_attention is not None:

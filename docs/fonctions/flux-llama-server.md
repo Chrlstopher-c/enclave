@@ -13,3 +13,7 @@ Entrée : `backend/inference/engines_adapters/adaptateur_llama_server.py` (`_lir
   d'une conversation Qwen 4, effort `high`).
 - Test : `inference/tests/test_relecture_contexte.py::test_le_think_ouvrant_porte_par_prompt_progress_n_est_pas_perdu`.
 - Un message déjà stocké sans `<think>` ouvrant reste lisible : `visible()` et `extraction.ts` traitent le `</think>` orphelin.
+- Décodage spéculatif MTP : `construire_commande` (`processus_llama_server.py`, `_arguments_mtp`) ajoute
+  `--spec-type draft-mtp --spec-draft-n-max 2` quand l'en-tête GGUF déclare `qwen4exp.nextn_predict_layers > 0` (Qwen 4).
+  Autre architecture ou fichier illisible : rien. Coût ~850 Mio de VRAM, gain mesuré dans `docs/bancs/2026-12-18-mtp-qwen4.md`.
+  Test : `engines_adapters/tests/test_mtp_llama_server.py`.
