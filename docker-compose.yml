@@ -98,6 +98,8 @@ services:
       - "${QWEN38_ABLITERATED_DIR:-./modeles-supplementaires/vide}:/data/models/IsValorum--Qwen3.8-35B-A3B-Distill-APEX-Abliterated-GGUF:ro"
       # CyberTiel 35B-A3B (Ornith 1.5 débridé, calibré cybersécurité), sur le disque des projets : /home est plein.
       - "${CYBERTIEL_DIR:-./modeles-supplementaires/vide}:/data/models/peculiar-ragdoll--Cyber-Tiel-Coder-35B-A3B-GGUF:ro"
+      # Mistral 5 Nano (NemoChonk 95B-A7B, UD-IQ3_XXS), sur le SSD : lu depuis le disque des modèles il serait trop lent.
+      - "${NEMOCHONK_DIR:-./modeles-supplementaires/vide}:/data/models/unsloth--NemoChonk-Nano-95B-A7B-Preview-GGUF:ro"
 
       # --- Développement : code monté depuis l'hôte -------------------------------------
       # Actif : le harnais évolue au rythme des sessions d'usage, et reconstruire l'image coûte

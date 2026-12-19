@@ -51,11 +51,17 @@ def _decoder_evenement(ligne: str) -> _Delta | None:
     # none`, qui laisse les balises de réflexion dans `content`. Le lire en plus dupliquerait la
     # réflexion — une fois balisée dans le contenu, une fois nue à côté.
     return _Delta(
-        contenu=delta.get("content") or "",
+        contenu=_baliser_reflexion(delta.get("content") or ""),
         fragments=list(delta.get("tool_calls") or []),
         raison_arret=choix.get("finish_reason"),
         lecture=_lecture(evenement.get("prompt_progress")),
     )
+
+
+# Mistral (NemoChonk) écrit sa réflexion entre `[THINK]` et `[/THINK]` ; tout EchoHub et ses clients lisent
+# `<think>`. Chaque balise est un jeton spécial, donc toujours entière dans un même événement (19/12/2026).
+def _baliser_reflexion(texte: str) -> str:
+    return texte.replace("[THINK]", "<think>").replace("[/THINK]", "</think>")
 
 
 def _lecture(brut: Any) -> dict[str, int] | None:

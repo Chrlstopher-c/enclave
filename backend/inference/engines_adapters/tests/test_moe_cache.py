@@ -54,3 +54,15 @@ def test_moe_cache_bascule_sur_hotexperts_avec_cache_et_sans_motif_experts() -> 
     assert _valeur_apres(commande, "--moe-cache-mib") == "6000"
     assert _valeur_apres(commande, "-lm") == "none"
     assert _valeur_apres(commande, "--override-tensor") == MOTIF_EMBD
+
+
+def test_architecture_recente_prend_le_binaire_recent(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(serveur, "_cles_gguf", lambda _chemin: {"general.architecture": "nemochonk"})
+    commande = serveur.construire_commande(_plan(experts_deportes=[3]), BINAIRE_STANDARD)
+    assert commande[0] == str(serveur.CHEMIN_BINAIRE_RECENT)
+    assert "blk\\.(3)\\.ffn_(gate|up|down)_exps\\.weight=CPU" in _valeur_apres(commande, "--override-tensor")
+
+
+def test_autre_architecture_garde_le_binaire_standard(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(serveur, "_cles_gguf", lambda _chemin: {"general.architecture": "qwen4exp"})
+    assert serveur.construire_commande(_plan(), BINAIRE_STANDARD)[0] == str(BINAIRE_STANDARD)

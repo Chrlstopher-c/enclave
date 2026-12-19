@@ -59,6 +59,10 @@ VARIABLE_PORT = "ECHOHUB_PORT_LLAMA_SERVER"
 CHEMIN_BINAIRE = Path(os.environ.get("ECHOHUB_LLAMA_SERVER", "/opt/llama-server/llama-server"))
 # llama.cpp avec cache d'experts (`--moe-cache-mib`), employé seulement quand un plan pose `moe_cache_mib`.
 CHEMIN_BINAIRE_HOTEXPERTS = Path("/data/models/.echohub/bin/llama-server-hotexperts")
+# llama.cpp amont récent (compilé dans cette image), pour les architectures que les deux autres binaires ignorent.
+# Il ne sert qu'à elles : les plans rodés des autres modèles gardent leur binaire (19/12/2026, Mistral 5 Nano).
+CHEMIN_BINAIRE_RECENT = Path("/data/models/.echohub/bin/llama-server-recent")
+ARCHITECTURES_BINAIRE_RECENT = frozenset({"nemochonk"})
 
 DELAI_SONDE_HTTP_S = 3.0
 INTERVALLE_SONDE_S = 2.0
@@ -123,14 +127,19 @@ ARGUMENTS_MTP = ("--spec-type", "draft-mtp", "--spec-draft-n-max", "2")
 ARCHITECTURES_MTP = frozenset({"qwen4exp"})
 
 
+def _cles_gguf(chemin_modele: str) -> dict[str, Any]:
+    """Métadonnées du GGUF, ou vide s'il est absent ou illisible."""
+    if not Path(chemin_modele).is_file():
+        return {}
+    try:
+        return lire_entete(chemin_modele, avec_tenseurs=False).cles
+    except MetadonneesIllisibles:
+        return {}
+
+
 def _arguments_mtp(chemin_modele: str) -> list[str]:
     """Options MTP si le GGUF porte une tête MTP d'une architecture mesurée ; vide sinon ou s'il est illisible."""
-    if not Path(chemin_modele).is_file():
-        return []
-    try:
-        cles = lire_entete(chemin_modele, avec_tenseurs=False).cles
-    except MetadonneesIllisibles:
-        return []
+    cles = _cles_gguf(chemin_modele)
     architecture = cles.get("general.architecture")
     tetes = cles.get(f"{architecture}.nextn_predict_layers")
     if architecture in ARCHITECTURES_MTP and isinstance(tetes, int) and tetes > 0:
@@ -178,8 +187,12 @@ def construire_commande(plan: PlanChargement, binaire: Path, projecteur: Path | 
     Avec `moe_cache_mib`, le binaire hotexperts remplace le standard et aucun motif d'experts n'est déporté.
     """
     cache_experts = plan.moe_cache_mib is not None
+    if cache_experts:
+        binaire = CHEMIN_BINAIRE_HOTEXPERTS
+    elif _cles_gguf(plan.chemin_modele).get("general.architecture") in ARCHITECTURES_BINAIRE_RECENT:
+        binaire = CHEMIN_BINAIRE_RECENT
     commande = [
-        str(CHEMIN_BINAIRE_HOTEXPERTS if cache_experts else binaire),
+        str(binaire),
         "--model", plan.chemin_modele,
         "--alias", plan.nom_affiche,
         "--host", "127.0.0.1",
